@@ -40,9 +40,11 @@ entity: water_heater.bathroom_heater
 name: Shower            # optional
 max_temp: 42            # optional, at most the scald protection of the device
 show_presets: true      # quick-select buttons
-kurzwahl_1: 38          # optional, quick-select temperatures 1-4 (default: device memories)
-info: [power, energy_today, water_today, inlet]   # values below the dial
+kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)
+info: [power, energy_today, water_today, cost_today]   # values below the dial
 ```
+
+Values available below the dial: power, energy / water / cost / draw-offs / usage today, energy / water / cost this month, energy / water / draw-offs in total, inlet temperature. Costs use the electricity price set in the heater.
 
 Everything can be set in the graphical card editor. A long press on a value below the
 dial opens its history. Quick-select buttons above the maximum are shown greyed out.

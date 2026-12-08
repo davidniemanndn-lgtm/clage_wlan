@@ -6,25 +6,37 @@
  *   name: Dusche                 (optional)
  *   max_temp: 42                 (optional, höchstens Verbrühschutz des Geräts)
  *   show_presets: true           Kurzwahl-Tasten anzeigen
- *   kurzwahl_1..kurzwahl_4: 38   (optional, sonst Werte vom Gerät)
+ *   kurzwahl_1..kurzwahl_3: 38   (optional, Standard 35 / 40 / 45 °C)
  *   info: [power, energy_today, water_today]   Werte unter dem Regler
  */
 (() => {
-  const VERSION = "2026.12.0";
+  const VERSION = "2026.12.1";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 80, CX = 100, CY = 100;
   const LONG_PRESS_MS = 500;
 
-  // Werte unter dem Regler: key -> Beschriftung, Sensor (translation_key) und Wert
+  // Werte unter dem Regler. sensor = translation_key des Sensors desselben Geräts;
+  // stat = Zeitraum, dessen Zuwachs aus der Langzeitstatistik kommt (day / month);
+  // cost = Energie mal Strompreis aus dem Gerät. Auslauf und Durchfluss stehen
+  // schon in der Mitte des Reglers.
   const INFO_ITEMS = {
-    power: { label: "Leistung", sensor: "power" },
-    energy_today: { label: "Energie heute", sensor: "energy_total" },
-    water_today: { label: "Wasser heute", sensor: "water_total" },
-    inlet: { label: "Zulauf", sensor: "inlet_temperature" },
+    power: { label: "Leistung", sensor: "power", unit: "kW", digits: 1 },
+    energy_today: { label: "Energie heute", sensor: "energy_total", stat: "day", unit: "kWh", digits: 2 },
+    water_today: { label: "Wasser heute", sensor: "water_total", stat: "day", unit: "l", digits: 0 },
+    cost_today: { label: "Kosten heute", sensor: "energy_total", stat: "day", cost: true },
+    taps_today: { label: "Zapfungen heute", sensor: "taps", stat: "day", unit: "", digits: 0 },
+    usage_today: { label: "Nutzung heute", sensor: "usage_time", stat: "day", unit: "min", digits: 0 },
+    energy_month: { label: "Energie Monat", sensor: "energy_total", stat: "month", unit: "kWh", digits: 1 },
+    water_month: { label: "Wasser Monat", sensor: "water_total", stat: "month", unit: "l", digits: 0 },
+    cost_month: { label: "Kosten Monat", sensor: "energy_total", stat: "month", cost: true },
+    energy_total: { label: "Energie gesamt", sensor: "energy_total", unit: "kWh", digits: 0 },
+    water_total: { label: "Wasser gesamt", sensor: "water_total", unit: "l", digits: 0 },
+    taps_total: { label: "Zapfungen gesamt", sensor: "taps", unit: "", digits: 0 },
+    inlet: { label: "Zulauf", sensor: "inlet_temperature", unit: "°C", digits: 1 },
   };
-  // Auslauf und Durchfluss stehen schon in der Mitte des Reglers
   const DEFAULT_INFO = ["power", "energy_today", "water_today"];
+  const DEFAULT_KURZWAHL = [35, 40, 45];
 
   const polar = (deg) => {
     const rad = (deg * Math.PI) / 180;
@@ -66,8 +78,8 @@
       this._pending = null;
       if (!this.shadowRoot) this.attachShadow({ mode: "open" });
       this._built = false;
-      this._today = {};
-      this._todayAt = 0;
+      this._stats = {};
+      this._statsAt = 0;
     }
 
     static getStubConfig(hass) {
@@ -125,7 +137,7 @@
           .limit { display:flex; align-items:center; justify-content:center; gap:4px; font-size:12px; line-height:14px; color: var(--secondary-text-color); margin-top:4px; transition: color .3s; }
           .limit ha-icon { --mdc-icon-size:14px; display:flex; }
           .limit.flash { color: var(--warning-color, #ffa600); font-weight:500; }
-          .presets { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:14px; }
+          .presets { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:14px; }
           .preset { border:none; border-radius:10px; padding:8px 4px; cursor:pointer; font: inherit; font-size:14px;
                     background: var(--secondary-background-color, rgba(255,255,255,.06)); color: var(--primary-text-color); }
           .preset.active { background: var(--clage-color); color:#fff; }
@@ -229,10 +241,9 @@
     }
 
     _presets() {
-      const a = this._attrs();
-      return [0, 1, 2, 3].map((i) => {
+      return DEFAULT_KURZWAHL.map((def, i) => {
         const own = num(this._config[`kurzwahl_${i + 1}`]);
-        return own !== null ? own : num(a.presets[i]);
+        return own !== null ? own : def;
       });
     }
 
@@ -278,28 +289,31 @@
       this._resetTimer = setTimeout(() => { this._pending = null; this._update(); }, 15000);
     }
 
-    // Tageswerte (Energie / Wasser heute) aus der Langzeitstatistik
+    // Zuwachs heute / diesen Monat aus der Langzeitstatistik, alle 2 Minuten
     async _refreshToday() {
-      const keys = this._infoKeys().filter((k) => k === "energy_today" || k === "water_today");
-      if (!keys.length || this._loadingToday || Date.now() - this._todayAt < 120000) return;
-      this._loadingToday = true;
-      this._todayAt = Date.now();
-      try {
-        for (const k of keys) {
-          const eid = findSensor(this._hass, this._config.entity, INFO_ITEMS[k].sensor);
-          if (!eid) continue;
+      const wanted = new Set(
+        this._infoKeys().filter((k) => INFO_ITEMS[k].stat).map((k) => `${INFO_ITEMS[k].sensor}|${INFO_ITEMS[k].stat}`)
+      );
+      if (!wanted.size || this._loadingStats || Date.now() - this._statsAt < 120000) return;
+      this._loadingStats = true;
+      this._statsAt = Date.now();
+      for (const key of wanted) {
+        const [sensor, period] = key.split("|");
+        const eid = findSensor(this._hass, this._config.entity, sensor);
+        if (!eid) continue;
+        try {
           const res = await this._hass.callWS({
             type: "recorder/statistic_during_period",
             statistic_id: eid,
-            calendar: { period: "day" },
+            calendar: { period },
             types: ["change"],
           });
-          this._today[k] = res && res.change !== undefined ? res.change : null;
+          this._stats[key] = res && res.change !== undefined ? res.change : null;
+        } catch (e) {
+          // Statistik noch nicht vorhanden – Anzeige bleibt "–"
         }
-      } catch (e) {
-        // Statistik noch nicht vorhanden – Anzeige bleibt "–"
       }
-      this._loadingToday = false;
+      this._loadingStats = false;
       this._update();
     }
 
@@ -308,14 +322,23 @@
       this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
     }
 
+    _sensorValue(key) {
+      const eid = findSensor(this._hass, this._config.entity, key);
+      return eid && this._hass.states[eid] ? num(this._hass.states[eid].state) : null;
+    }
+
     _infoValue(k, a) {
-      switch (k) {
-        case "power": return `${fmt(a.power, 1)} kW`;
-        case "energy_today": return `${fmt(this._today.energy_today, 2)} kWh`;
-        case "water_today": return `${fmt(this._today.water_today, 0)} l`;
-        case "inlet": return `${fmt(a.inlet)} °C`;
+      const it = INFO_ITEMS[k];
+      let value;
+      if (k === "power") value = a.power;
+      else if (k === "inlet") value = a.inlet;
+      else if (it.stat) value = this._stats[`${it.sensor}|${it.stat}`];
+      else value = this._sensorValue(it.sensor);
+      if (it.cost) {
+        const price = this._sensorValue("power_costs"); // ct/kWh, im Gerät eingestellt
+        return value == null || price == null ? "–" : `${fmt((value * price) / 100, 2)} €`;
       }
-      return "–";
+      return `${fmt(value, it.digits)}${it.unit ? " " + it.unit : ""}`;
     }
 
     _renderInfo(a) {
@@ -446,7 +469,6 @@
     kurzwahl_1: "Kurzwahl 1",
     kurzwahl_2: "Kurzwahl 2",
     kurzwahl_3: "Kurzwahl 3",
-    kurzwahl_4: "Kurzwahl 4",
     info: "Werte unter dem Regler (lange drücken öffnet den Verlauf)",
   };
 
@@ -468,7 +490,7 @@
       {
         type: "grid",
         name: "",
-        schema: [1, 2, 3, 4].map((i) => ({ name: `kurzwahl_${i}`, selector: tempSel })),
+        schema: [1, 2, 3].map((i) => ({ name: `kurzwahl_${i}`, selector: tempSel })),
       },
       {
         name: "info",
@@ -489,6 +511,7 @@
       if (!Array.isArray(cfg.info)) cfg.info = cfg.show_info === false ? [] : [...DEFAULT_INFO];
       cfg.info = cfg.info.filter((k) => INFO_ITEMS[k]);
       delete cfg.show_info;
+      delete cfg.kurzwahl_4;
       this._config = cfg;
       this._render();
     }
@@ -507,16 +530,13 @@
         this._form.computeHelper = (s) => {
           if (s.name === "max_temp") return "Leer = bis zum Verbrühschutz des Geräts";
           if (s.name && s.name.startsWith("kurzwahl_")) {
-            const st = this._hass.states[this._config.entity];
-            const dev = st ? st.attributes.presets || [] : [];
-            const v = dev[Number(s.name.slice(-1)) - 1];
-            return v != null ? `Leer = Gerät (${String(v).replace(".", ",")} °C)` : "Leer = Wert vom Gerät";
+            return `Leer = ${DEFAULT_KURZWAHL[Number(s.name.slice(-1)) - 1]} °C`;
           }
           return undefined;
         };
         this._form.addEventListener("value-changed", (ev) => {
           const config = { ...ev.detail.value };
-          for (const k of ["name", "max_temp", "kurzwahl_1", "kurzwahl_2", "kurzwahl_3", "kurzwahl_4"]) {
+          for (const k of ["name", "max_temp", "kurzwahl_1", "kurzwahl_2", "kurzwahl_3"]) {
             if (config[k] === "" || config[k] === null || config[k] === undefined) delete config[k];
           }
           const entityChanged = config.entity !== this._config.entity;
