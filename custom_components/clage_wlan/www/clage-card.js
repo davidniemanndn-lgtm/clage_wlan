@@ -11,7 +11,7 @@
  *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.2";
+  const VERSION = "2026.12.3";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 80, CX = 100, CY = 100;
@@ -88,6 +88,19 @@
       this._built = false;
       this._stats = {};
       this._statsAt = 0;
+      // auf-/zugeklappt: zuletzt gewählter Zustand dieses Browsers, sonst Karteneinstellung
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(`clage-card:${config.entity}`) || "{}"); } catch (e) { saved = {}; }
+      this._open = {
+        info: saved.info ?? config.open_info === true,
+        auto: saved.auto ?? config.open_auto === true,
+      };
+    }
+
+    _toggle(key) {
+      this._open[key] = !this._open[key];
+      try { localStorage.setItem(`clage-card:${this._config.entity}`, JSON.stringify(this._open)); } catch (e) { /* privat */ }
+      this._update();
     }
 
     static getStubConfig(hass) {
@@ -123,7 +136,17 @@
         <style>
           :host { display:block; }
           ha-card { padding: 12px 16px 16px; }
-          .title { text-align:center; font-weight:500; font-size:16px; margin: 4px 0 4px; }
+          .head { position:relative; }
+          .title { text-align:center; font-weight:500; font-size:16px; margin: 4px 0 4px; padding: 0 64px; }
+          .hdr { position:absolute; right:-4px; top:-4px; display:none; gap:2px; }
+          .ib { background:none; border:none; color: var(--secondary-text-color); cursor:pointer; padding:6px; border-radius:50%; display:flex; }
+          .ib:hover { background: var(--secondary-background-color); }
+          .ib.on { color: var(--primary-color); }
+          .chips { display:none; justify-content:center; gap:8px; margin-top:12px; }
+          .chip { border:1px solid var(--divider-color, #666); background:transparent; color: var(--secondary-text-color); border-radius:16px;
+                  padding:4px 12px; font: inherit; font-size:13px; display:flex; align-items:center; gap:6px; cursor:pointer; }
+          .chip.on { color: var(--primary-color); border-color: var(--primary-color); }
+          .chip ha-icon, .ib ha-icon { --mdc-icon-size:18px; display:flex; }
           .dial { position:relative; width:100%; max-width:320px; margin: 0 auto; touch-action:none; user-select:none; }
           svg { width:100%; display:block; }
           .track { stroke: var(--disabled-color, #555); opacity:.35; }
@@ -169,7 +192,13 @@
           .unavailable { opacity:.5; pointer-events:none; }
         </style>
         <ha-card>
-          <div class="title"></div>
+          <div class="head">
+            <div class="title"></div>
+            <div class="hdr">
+              <button class="ib info-btn" title="Werte"><ha-icon icon="mdi:chart-bar"></ha-icon></button>
+              <button class="ib auto-btn" title="Automatik"><ha-icon icon="mdi:auto-mode"></ha-icon></button>
+            </div>
+          </div>
           <div class="body">
             <div class="dial">
               <svg viewBox="0 0 200 180">
@@ -189,6 +218,10 @@
             </div>
             <div class="limit"></div>
             <div class="presets"></div>
+            <div class="chips">
+              <button class="chip info-btn"><ha-icon icon="mdi:chart-bar"></ha-icon>Werte</button>
+              <button class="chip auto-btn"><ha-icon icon="mdi:auto-mode"></ha-icon>Automatik</button>
+            </div>
             <div class="info"></div>
             <div class="auto">
               <div class="auto-row">
@@ -210,6 +243,8 @@
       const root = this.shadowRoot;
       root.querySelector(".minus").addEventListener("click", () => this._step(-1));
       root.querySelector(".plus").addEventListener("click", () => this._step(1));
+      root.querySelectorAll(".info-btn").forEach((b) => b.addEventListener("click", () => this._toggle("info")));
+      root.querySelectorAll(".auto-btn").forEach((b) => b.addEventListener("click", () => this._toggle("auto")));
       root.querySelector(".auto-switch").addEventListener("change", (ev) => {
         const eid = findSensor(this._hass, this._config.entity, "auto_mode", "switch");
         if (eid) this._hass.callService("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: eid });
@@ -387,7 +422,7 @@
     _renderInfo(a) {
       const el = this.shadowRoot.querySelector(".info");
       const keys = this._infoKeys();
-      el.style.display = keys.length ? "grid" : "none";
+      el.style.display = keys.length && this._open.info ? "grid" : "none";
       el.style.gridTemplateColumns = `repeat(${Math.min(keys.length, 3) || 1}, 1fr)`;
       const sig = keys.join(",");
       if (el.dataset.sig !== sig) {
@@ -417,6 +452,23 @@
       });
     }
 
+    // Knöpfe zum Auf-/Zuklappen: unter der Kurzwahl ("chips") oder im Kopf ("header")
+    _renderToggles(hasAuto) {
+      const root = this.shadowRoot;
+      const hasInfo = this._infoKeys().length > 0;
+      const header = this._config.toggle_style === "header";
+      root.querySelector(".hdr").style.display = header && (hasInfo || hasAuto) ? "flex" : "none";
+      root.querySelector(".chips").style.display = !header && (hasInfo || hasAuto) ? "flex" : "none";
+      root.querySelectorAll(".info-btn").forEach((b) => {
+        b.style.display = hasInfo ? "" : "none";
+        b.classList.toggle("on", this._open.info);
+      });
+      root.querySelectorAll(".auto-btn").forEach((b) => {
+        b.style.display = hasAuto ? "" : "none";
+        b.classList.toggle("on", this._open.auto);
+      });
+    }
+
     // Automatik Waschbecken/Dusche: Schalter, Schwelle, letzte Erkennung
     _renderAuto() {
       const root = this.shadowRoot;
@@ -425,7 +477,8 @@
       const num_ = findSensor(this._hass, this._config.entity, "auto_threshold", "number");
       const det = findSensor(this._hass, this._config.entity, "auto_state");
       const show = this._config.show_auto === true && sw && num_;
-      box.style.display = show ? "block" : "none";
+      box.style.display = show && this._open.auto ? "block" : "none";
+      this._renderToggles(Boolean(show));
       if (!show) return;
       const swState = this._hass.states[sw];
       const on = swState && swState.state === "on";
@@ -544,6 +597,9 @@
     kurzwahl_3: "Kurzwahl 3",
     info: "Werte unter dem Regler (Reihenfolge per Ziehen; lange drücken öffnet den Verlauf)",
     show_auto: "Automatik Waschbecken/Dusche anzeigen (Schalter und Dusch-Schwelle)",
+    toggle_style: "Werte und Automatik aufklappen über",
+    open_info: "Werte anfangs offen",
+    open_auto: "Automatik anfangs offen",
   };
 
   const buildSchema = (hass, config) => {
@@ -577,6 +633,26 @@
         },
       },
       { name: "show_auto", selector: { boolean: {} } },
+      {
+        name: "toggle_style",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "chips", label: "Knöpfe unter der Kurzwahl" },
+              { value: "header", label: "Symbole oben rechts im Kopf" },
+            ],
+          },
+        },
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "open_info", selector: { boolean: {} } },
+          { name: "open_auto", selector: { boolean: {} } },
+        ],
+      },
     ];
   };
 

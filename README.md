@@ -67,7 +67,13 @@ show_presets: true      # quick-select buttons
 kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)
 info: [power, energy_today, water_today, cost_today]   # values below the dial (in this order)
 show_auto: true         # automatic mode: switch, shower threshold slider, last detection
+toggle_style: chips     # values / automatic open via buttons below the quick-select (chips)
+                        # or via icons in the header (header)
+open_info: false        # values open at first
+open_auto: false        # automatic section open at first
 ```
+
+Values and automatic section fold away; each browser remembers what was open last.
 
 Values available below the dial: power, energy / water / cost / draw-offs / usage today, energy / water / cost this month, energy / water / draw-offs in total, inlet temperature. Costs use the electricity price set in the heater.
 
