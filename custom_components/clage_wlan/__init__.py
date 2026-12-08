@@ -15,7 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .api import ClageApi
-from .const import CARD_FILENAME, CONF_HEATER_ID, DOMAIN, URL_BASE
+from .const import CARD_FILENAME, CONF_DOOR_ENTITY, CONF_HEATER_ID, CONF_PRESENCE_ENTITY, DOMAIN, URL_BASE
 from .coordinator import ClageConfigEntry, ClageCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.SWITCH,
+    Platform.NUMBER,
 ]
 
 
@@ -48,8 +49,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> boo
     coordinator = ClageCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    unsub = coordinator.auto.async_setup_sensors(
+        hass, entry.options.get(CONF_DOOR_ENTITY), entry.options.get(CONF_PRESENCE_ENTITY)
+    )
+    if unsub:
+        entry.async_on_unload(unsub)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ClageConfigEntry) -> None:
+    """Other sensors chosen for the automatic mode: set the entry up again."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> bool:

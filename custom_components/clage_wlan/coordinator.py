@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import ClageApi, ClageAuthError, ClageError
+from .auto import AutoController
 from .const import DOMAIN, ERRORS, FLOW_MAX_CODES, POWER_MAX_W, SLOW_INTERVAL, STATUS_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,6 +86,7 @@ class ClageCoordinator(DataUpdateCoordinator[ClageData]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=STATUS_INTERVAL)
         self.api = api
         self._data = ClageData()
+        self.auto = AutoController(self)
 
     async def _async_update_data(self) -> ClageData:
         data = self._data
@@ -106,6 +108,7 @@ class ClageCoordinator(DataUpdateCoordinator[ClageData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except ClageError as err:
             raise UpdateFailed(str(err)) from err
+        await self.auto.async_process(data)
         return data
 
     @staticmethod

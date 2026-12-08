@@ -9,6 +9,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from .api import ClageError
 from .coordinator import ClageConfigEntry, ClageCoordinator
@@ -18,7 +19,7 @@ from .entity import ClageEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ClageConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities([ClageSoundSwitch(entry.runtime_data)])
+    async_add_entities([ClageSoundSwitch(entry.runtime_data), ClageAutoSwitch(entry.runtime_data)])
 
 
 class ClageSoundSwitch(ClageEntity, SwitchEntity):
@@ -49,3 +50,33 @@ class ClageSoundSwitch(ClageEntity, SwitchEntity):
         self.async_write_ha_state()
         if reported != on:
             raise HomeAssistantError("Das Gerät hat den Signalton nicht übernommen")
+
+
+class ClageAutoSwitch(ClageEntity, SwitchEntity, RestoreEntity):
+    """Automatic mode: wash basin / shower temperature by flow."""
+
+    _attr_translation_key = "auto_mode"
+
+    def __init__(self, coordinator: ClageCoordinator) -> None:
+        super().__init__(coordinator, "auto_mode")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None:
+            self.coordinator.auto.enabled = last.state == "on"
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.auto.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.auto.enabled = True
+        self.async_write_ha_state()
+        # start from the resting temperature
+        await self.coordinator.auto.async_rest(self.coordinator.data)
+        self.coordinator.async_update_listeners()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.auto.enabled = False
+        self.async_write_ha_state()

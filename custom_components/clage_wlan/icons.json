@@ -89,6 +89,16 @@
         "state": {
           "off": "mdi:volume-off"
         }
+      },
+      "auto_state": {
+        "default": "mdi:water-check",
+        "state": {
+          "idle": "mdi:water-off",
+          "detecting": "mdi:water-sync",
+          "sink": "mdi:hand-wash",
+          "shower": "mdi:shower-head",
+          "ready": "mdi:shower"
+        }
       }
     },
     "binary_sensor": {
@@ -110,6 +120,20 @@
         "state": {
           "off": "mdi:volume-off"
         }
+      },
+      "auto_mode": {
+        "default": "mdi:auto-mode"
+      }
+    },
+    "number": {
+      "auto_temp_low": {
+        "default": "mdi:hand-wash"
+      },
+      "auto_temp_high": {
+        "default": "mdi:shower-head"
+      },
+      "auto_threshold": {
+        "default": "mdi:waves-arrow-right"
       }
     }
   }

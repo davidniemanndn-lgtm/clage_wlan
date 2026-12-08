@@ -129,6 +129,28 @@
           "on": "On",
           "off": "Off"
         }
+      },
+      "auto_state": {
+        "name": "Automatic detection",
+        "state": {
+          "idle": "Idle",
+          "detecting": "Detecting …",
+          "sink": "Wash basin",
+          "shower": "Shower",
+          "ready": "Shower expected"
+        },
+        "state_attributes": {
+          "last_draw_off": {
+            "name": "Last draw-off",
+            "state": {
+              "sink": "Wash basin",
+              "shower": "Shower"
+            }
+          },
+          "last_max_flow": {
+            "name": "Highest flow of last draw-off"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -150,6 +172,36 @@
     "switch": {
       "sound_switch": {
         "name": "Beep"
+      },
+      "auto_mode": {
+        "name": "Automatic wash basin/shower"
+      }
+    },
+    "number": {
+      "auto_temp_low": {
+        "name": "Automatic: wash basin temperature"
+      },
+      "auto_temp_high": {
+        "name": "Automatic: shower temperature"
+      },
+      "auto_threshold": {
+        "name": "Automatic: shower threshold"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Automatic wash basin/shower",
+        "description": "Optional: sensors that detect a shower earlier. Without a sensor the flow decides.",
+        "data": {
+          "door_entity": "Shower door contact",
+          "presence_entity": "Presence sensor in the shower"
+        },
+        "data_description": {
+          "door_entity": "Door opened: shower temperature at once; water within the next 5 minutes counts as a shower.",
+          "presence_entity": "While presence is reported: shower temperature."
+        }
       }
     }
   }

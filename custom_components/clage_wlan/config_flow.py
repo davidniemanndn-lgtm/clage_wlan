@@ -7,10 +7,13 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -20,7 +23,14 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import ClageApi, ClageAuthError, ClageError
-from .const import CONF_HEATER_ID, CONF_HOMESERVER_ID, DEFAULT_PASSWORD, DOMAIN
+from .const import (
+    CONF_DOOR_ENTITY,
+    CONF_HEATER_ID,
+    CONF_HOMESERVER_ID,
+    CONF_PRESENCE_ENTITY,
+    DEFAULT_PASSWORD,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,6 +42,11 @@ class ClageWlanConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up one heater (one Homeserver)."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return ClageOptionsFlow()
 
     def _importable(self) -> dict[str, dict[str, Any]]:
         """Entries of clage_homeserver whose heater is not set up here yet."""
@@ -115,3 +130,22 @@ class ClageWlanConfigFlow(ConfigFlow, domain=DOMAIN):
             }
         )
         return self.async_show_form(step_id="manual", data_schema=schema, errors=errors)
+
+
+class ClageOptionsFlow(OptionsFlow):
+    """Optional sensors for the automatic mode (shower door contact, presence)."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data={k: v for k, v in user_input.items() if v})
+        options = self.config_entry.options
+        sensor = EntitySelector(EntitySelectorConfig(domain="binary_sensor"))
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_DOOR_ENTITY, description={"suggested_value": options.get(CONF_DOOR_ENTITY)}): sensor,
+                vol.Optional(
+                    CONF_PRESENCE_ENTITY, description={"suggested_value": options.get(CONF_PRESENCE_ENTITY)}
+                ): sensor,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

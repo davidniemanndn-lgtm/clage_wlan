@@ -129,6 +129,28 @@
           "on": "An",
           "off": "Aus"
         }
+      },
+      "auto_state": {
+        "name": "Automatik-Erkennung",
+        "state": {
+          "idle": "Ruhe",
+          "detecting": "Erkennt …",
+          "sink": "Waschbecken",
+          "shower": "Dusche",
+          "ready": "Dusche erwartet"
+        },
+        "state_attributes": {
+          "last_draw_off": {
+            "name": "Letzte Zapfung",
+            "state": {
+              "sink": "Waschbecken",
+              "shower": "Dusche"
+            }
+          },
+          "last_max_flow": {
+            "name": "Höchster Durchfluss letzte Zapfung"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -150,6 +172,36 @@
     "switch": {
       "sound_switch": {
         "name": "Signalton"
+      },
+      "auto_mode": {
+        "name": "Automatik Waschbecken/Dusche"
+      }
+    },
+    "number": {
+      "auto_temp_low": {
+        "name": "Automatik: Waschbecken-Temperatur"
+      },
+      "auto_temp_high": {
+        "name": "Automatik: Dusch-Temperatur"
+      },
+      "auto_threshold": {
+        "name": "Automatik: Dusch-Schwelle"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Automatik Waschbecken/Dusche",
+        "description": "Optional: Sensoren, die eine Dusche früher erkennen. Ohne Sensor entscheidet der Durchfluss.",
+        "data": {
+          "door_entity": "Kontakt an der Duschtür",
+          "presence_entity": "Präsenzmelder in der Dusche"
+        },
+        "data_description": {
+          "door_entity": "Tür auf: sofort Dusch-Temperatur; Wasser in den nächsten 5 Minuten gilt als Dusche.",
+          "presence_entity": "Solange Anwesenheit gemeldet wird: Dusch-Temperatur."
+        }
       }
     }
   }

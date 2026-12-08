@@ -26,7 +26,31 @@ Per heater:
 | Scald protection, flow limit, rated power, electricity price in the device, operating hours, running time since last power failure, software version, serial number, device name, heater ID, error | diagnostic |
 | Water flowing, connected, problem | binary sensors |
 
-The heater is polled every 10 seconds; settings and totals every 5 minutes.
+## Automatic mode: wash basin / shower
+
+Optional, per heater (switch *Automatic wash basin/shower*, off by default):
+
+* Between draw-offs the heater rests at the **wash basin temperature** (default 35 °C).
+* When water runs, the flow is judged after 2 seconds. Above the **shower threshold**
+  (default 6 l/min) the **shower temperature** (default 40 °C) is set.
+* 15 seconds after the water stops the heater goes back to the wash basin temperature.
+* Temperatures and threshold are sliders on the device page; they survive restarts.
+  The sensor *Automatic detection* shows the result and, as attributes, the kind and
+  the highest flow of the last draw-off – handy for choosing the threshold.
+
+Two optional sensors (integration → *Configure*) detect a shower earlier; without them
+the flow decides:
+
+* **Shower door contact** – opening the door sets the shower temperature at once; water
+  within the next 5 minutes counts as a shower. Opening it within 2 minutes after a
+  shower (leaving) is ignored.
+* **Presence sensor in the shower** – while presence is reported, the shower temperature
+  is kept and every draw-off counts as a shower.
+
+The scald protection of the device always remains the upper limit.
+
+The heater is polled every 10 seconds (every second while water runs or a shower is
+expected); settings and totals every 5 minutes.
 *Download diagnostics* on the device page returns the raw answers of the heater
 (the password is redacted).
 
@@ -41,7 +65,8 @@ name: Shower            # optional
 max_temp: 42            # optional, at most the scald protection of the device
 show_presets: true      # quick-select buttons
 kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)
-info: [power, energy_today, water_today, cost_today]   # values below the dial
+info: [power, energy_today, water_today, cost_today]   # values below the dial (in this order)
+show_auto: true         # automatic mode: switch, shower threshold slider, last detection
 ```
 
 Values available below the dial: power, energy / water / cost / draw-offs / usage today, energy / water / cost this month, energy / water / draw-offs in total, inlet temperature. Costs use the electricity price set in the heater.

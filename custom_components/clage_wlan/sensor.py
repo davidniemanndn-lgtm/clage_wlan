@@ -25,6 +25,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .auto import STATES as AUTO_STATES
 from .coordinator import ClageConfigEntry, ClageCoordinator, ClageData
 from .entity import ClageEntity
 
@@ -148,7 +149,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ClageConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities([*(ClageSensor(coordinator, d) for d in SENSORS), ClageHeaterIdSensor(coordinator)])
+    async_add_entities(
+        [*(ClageSensor(coordinator, d) for d in SENSORS), ClageHeaterIdSensor(coordinator), ClageAutoStateSensor(coordinator)]
+    )
 
 
 class ClageSensor(ClageEntity, SensorEntity):
@@ -175,3 +178,23 @@ class ClageHeaterIdSensor(ClageEntity, SensorEntity):
     @property
     def native_value(self) -> str:
         return str(self.coordinator.api.heater_id)
+
+
+class ClageAutoStateSensor(ClageEntity, SensorEntity):
+    """What the automatic mode detected; the attributes help to choose the threshold."""
+
+    _attr_translation_key = "auto_state"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = AUTO_STATES
+
+    def __init__(self, coordinator: ClageCoordinator) -> None:
+        super().__init__(coordinator, "auto_state")
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.auto.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        auto = self.coordinator.auto
+        return {"last_draw_off": auto.last_kind, "last_max_flow": auto.last_max_flow}

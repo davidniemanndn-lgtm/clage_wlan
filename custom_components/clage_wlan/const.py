@@ -28,5 +28,19 @@ POWER_MAX_W: Final = {0: 0, 120: 18000, 140: 21000, 160: 24000, 180: 27000}
 FLOW_MAX_CODES: Final = {0: "off", 253: "eco", 254: "auto"}
 ERRORS: Final = {0: "ok"}
 
+# Automatic mode "wash basin / shower": while water runs the heater is polled fast,
+# a draw-off with a flow above the threshold counts as a shower.
+FAST_INTERVAL: Final = timedelta(seconds=1)
+AUTO_DETECT_DELAY: Final = 2.0  # s after the start of a draw-off before the flow is judged
+AUTO_END_DELAY: Final = 15.0  # s without flow before a draw-off counts as finished
+DEFAULT_AUTO_TEMP_LOW: Final = 35.0
+DEFAULT_AUTO_TEMP_HIGH: Final = 40.0
+DEFAULT_AUTO_THRESHOLD: Final = 6.0  # l/min
+AUTO_DOOR_ARM_TIME: Final = 300.0  # s after opening the shower door a draw-off counts as shower
+AUTO_DOOR_EXIT_IGNORE: Final = 120.0  # s after a shower the door is ignored (leaving)
+# options: optional sensors for the automatic mode
+CONF_DOOR_ENTITY: Final = "door_entity"
+CONF_PRESENCE_ENTITY: Final = "presence_entity"
+
 URL_BASE: Final = "/clage_wlan_static"
 CARD_FILENAME: Final = "clage-card.js"

@@ -8,9 +8,10 @@
  *   show_presets: true           Kurzwahl-Tasten anzeigen
  *   kurzwahl_1..kurzwahl_3: 38   (optional, Standard 35 / 40 / 45 °C)
  *   info: [power, energy_today, water_today]   Werte unter dem Regler
+ *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.1";
+  const VERSION = "2026.12.2";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 80, CX = 100, CY = 100;
@@ -51,17 +52,24 @@
   const fmt = (v, d = 1) => (v === null || v === undefined || v === "" || isNaN(v) ? "–" : Number(v).toFixed(d).replace(".", ","));
   const num = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
 
-  // Sensor-Entität desselben Geräts über den translation_key finden
-  const findSensor = (hass, waterHeater, key) => {
+  // Entität desselben Geräts über den translation_key finden
+  const findSensor = (hass, waterHeater, key, domain = "sensor") => {
     const ents = hass.entities || {};
     const dev = ents[waterHeater] && ents[waterHeater].device_id;
     if (dev) {
       const hit = Object.values(ents).find(
-        (e) => e.device_id === dev && e.translation_key === key && e.entity_id.startsWith("sensor.")
+        (e) => e.device_id === dev && e.translation_key === key && e.entity_id.startsWith(domain + ".")
       );
       if (hit) return hit.entity_id;
     }
     return null;
+  };
+  const AUTO_STATE_TEXT = {
+    idle: "bereit",
+    ready: "Dusche erwartet",
+    detecting: "erkennt …",
+    sink: "Waschbecken",
+    shower: "Dusche",
   };
 
   // höchste erlaubte Temperatur: Verbrühschutz bzw. max_temp des Geräts
@@ -148,6 +156,15 @@
           .info > div { padding:6px 2px; border-radius:10px; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
           .info > div:active { background: var(--secondary-background-color); }
           .info b { display:block; font-size:15px; font-weight:500; color: var(--primary-text-color); }
+          .auto { margin-top:12px; padding:10px 12px; border-radius:12px; background: var(--secondary-background-color, rgba(255,255,255,.06)); display:none; }
+          .auto-row { display:flex; align-items:center; gap:8px; font-size:14px; }
+          .auto-row ha-icon { --mdc-icon-size:20px; color: var(--secondary-text-color); display:flex; }
+          .auto-label { font-weight:500; }
+          .auto-state { flex:1; color: var(--secondary-text-color); font-size:13px; }
+          .auto-thr-row { margin-top:6px; font-size:13px; color: var(--secondary-text-color); }
+          .auto-thr-row ha-slider { flex:1; }
+          .auto-thr-val { min-width:72px; text-align:right; color: var(--primary-text-color); }
+          .auto-hint { margin-top:2px; font-size:12px; color: var(--secondary-text-color); }
           .error { margin-top:10px; padding:6px 10px; border-radius:8px; background: var(--error-color, #db4437); color:#fff; font-size:13px; text-align:center; display:none; }
           .unavailable { opacity:.5; pointer-events:none; }
         </style>
@@ -173,12 +190,38 @@
             <div class="limit"></div>
             <div class="presets"></div>
             <div class="info"></div>
+            <div class="auto">
+              <div class="auto-row">
+                <ha-icon icon="mdi:auto-mode"></ha-icon>
+                <span class="auto-label">Automatik</span>
+                <span class="auto-state"></span>
+                <ha-switch class="auto-switch"></ha-switch>
+              </div>
+              <div class="auto-row auto-thr-row">
+                <span>Dusche ab</span>
+                <ha-slider class="auto-thr" min="1" max="15" step="0.5" labeled></ha-slider>
+                <span class="auto-thr-val"></span>
+              </div>
+              <div class="auto-hint"></div>
+            </div>
             <div class="error"></div>
           </div>
         </ha-card>`;
       const root = this.shadowRoot;
       root.querySelector(".minus").addEventListener("click", () => this._step(-1));
       root.querySelector(".plus").addEventListener("click", () => this._step(1));
+      root.querySelector(".auto-switch").addEventListener("change", (ev) => {
+        const eid = findSensor(this._hass, this._config.entity, "auto_mode", "switch");
+        if (eid) this._hass.callService("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: eid });
+      });
+      const thr = root.querySelector(".auto-thr");
+      thr.addEventListener("input", (ev) => {
+        root.querySelector(".auto-thr-val").textContent = `${fmt(ev.target.value)} l/min`;
+      });
+      thr.addEventListener("change", (ev) => {
+        const eid = findSensor(this._hass, this._config.entity, "auto_threshold", "number");
+        if (eid) this._hass.callService("number", "set_value", { entity_id: eid, value: Number(ev.target.value) });
+      });
       const svg = root.querySelector("svg");
       const toBox = (ev) => {
         const rect = svg.getBoundingClientRect();
@@ -374,6 +417,35 @@
       });
     }
 
+    // Automatik Waschbecken/Dusche: Schalter, Schwelle, letzte Erkennung
+    _renderAuto() {
+      const root = this.shadowRoot;
+      const box = root.querySelector(".auto");
+      const sw = findSensor(this._hass, this._config.entity, "auto_mode", "switch");
+      const num_ = findSensor(this._hass, this._config.entity, "auto_threshold", "number");
+      const det = findSensor(this._hass, this._config.entity, "auto_state");
+      const show = this._config.show_auto === true && sw && num_;
+      box.style.display = show ? "block" : "none";
+      if (!show) return;
+      const swState = this._hass.states[sw];
+      const on = swState && swState.state === "on";
+      root.querySelector(".auto-switch").checked = on;
+      const detState = det ? this._hass.states[det] : null;
+      root.querySelector(".auto-state").textContent = on
+        ? (detState && AUTO_STATE_TEXT[detState.state]) || ""
+        : "aus";
+      const thrState = this._hass.states[num_];
+      const slider = root.querySelector(".auto-thr");
+      if (thrState && !slider.matches(":active") && document.activeElement !== this) {
+        slider.value = Number(thrState.state);
+        root.querySelector(".auto-thr-val").textContent = `${fmt(thrState.state)} l/min`;
+      }
+      const attrs = detState ? detState.attributes : {};
+      root.querySelector(".auto-hint").textContent = attrs.last_draw_off
+        ? `Letzte Zapfung: ${AUTO_STATE_TEXT[attrs.last_draw_off] || attrs.last_draw_off}, max. ${fmt(attrs.last_max_flow)} l/min`
+        : "Noch keine Zapfung erkannt";
+    }
+
     _update() {
       if (!this._built || !this._hass) return;
       const root = this.shadowRoot;
@@ -454,6 +526,7 @@
         });
       }
       this._renderInfo(a);
+      this._renderAuto();
       const err = root.querySelector(".error");
       err.style.display = problem ? "block" : "none";
       err.textContent = problem ? `Gerät meldet: ${a.error}` : "";
@@ -469,7 +542,8 @@
     kurzwahl_1: "Kurzwahl 1",
     kurzwahl_2: "Kurzwahl 2",
     kurzwahl_3: "Kurzwahl 3",
-    info: "Werte unter dem Regler (lange drücken öffnet den Verlauf)",
+    info: "Werte unter dem Regler (Reihenfolge per Ziehen; lange drücken öffnet den Verlauf)",
+    show_auto: "Automatik Waschbecken/Dusche anzeigen (Schalter und Dusch-Schwelle)",
   };
 
   const buildSchema = (hass, config) => {
@@ -497,11 +571,12 @@
         selector: {
           select: {
             multiple: true,
-            mode: "list",
+            reorder: true, // Reihenfolge per Ziehen = Reihenfolge auf der Karte
             options: Object.entries(INFO_ITEMS).map(([value, v]) => ({ value, label: v.label })),
           },
         },
       },
+      { name: "show_auto", selector: { boolean: {} } },
     ];
   };
 
