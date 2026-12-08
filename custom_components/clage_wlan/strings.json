@@ -1,0 +1,156 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "CLAGE WLAN DSX (unofficial)",
+        "description": "How do you want to set up the water heater?",
+        "menu_options": {
+          "import_existing": "Take over from the \"CLAGE Homeserver\" integration",
+          "manual": "Enter manually"
+        }
+      },
+      "import_existing": {
+        "title": "Take over from CLAGE Homeserver",
+        "description": "IP address, IDs and password are taken from the existing entry. The old integration stays unchanged.",
+        "data": {
+          "entry": "Water heater"
+        }
+      },
+      "manual": {
+        "title": "Set up water heater",
+        "description": "IP address of the water heater in your WLAN. The heater ID is shown in the CLAGE Smart Control app, the default password is \"smart\".",
+        "data": {
+          "name": "Name",
+          "host": "IP address",
+          "heater_id": "Heater ID",
+          "homeserver_id": "Device ID / MAC (optional)",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The water heater is not reachable or does not know this heater ID.",
+      "invalid_auth": "The password was rejected."
+    },
+    "abort": {
+      "already_configured": "This water heater is already set up.",
+      "nothing_to_import": "There is no entry left to take over."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outlet_temperature": {
+        "name": "Outlet temperature"
+      },
+      "inlet_temperature": {
+        "name": "Inlet temperature"
+      },
+      "setpoint": {
+        "name": "Set temperature"
+      },
+      "flow": {
+        "name": "Flow"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "energy_total": {
+        "name": "Total energy"
+      },
+      "water_total": {
+        "name": "Total water"
+      },
+      "usage_time": {
+        "name": "Total usage time"
+      },
+      "valve_position": {
+        "name": "Valve position"
+      },
+      "preset_1": {
+        "name": "Temperature memory 1"
+      },
+      "preset_2": {
+        "name": "Temperature memory 2"
+      },
+      "preset_3": {
+        "name": "Temperature memory 3"
+      },
+      "preset_4": {
+        "name": "Temperature memory 4"
+      },
+      "scald_protection": {
+        "name": "Scald protection"
+      },
+      "flow_limit": {
+        "name": "Flow limit",
+        "state": {
+          "off": "Off",
+          "eco": "ECO",
+          "auto": "Auto",
+          "limit": "Limited"
+        }
+      },
+      "flow_limit_value": {
+        "name": "Flow limit value"
+      },
+      "power_max": {
+        "name": "Rated power"
+      },
+      "error": {
+        "name": "Error status"
+      },
+      "power_costs": {
+        "name": "Power price in device"
+      },
+      "lifetime": {
+        "name": "Operating hours"
+      },
+      "software": {
+        "name": "Software version"
+      },
+      "heater_id": {
+        "name": "Heater ID"
+      },
+      "serial": {
+        "name": "Serial number"
+      },
+      "device_name": {
+        "name": "Device name"
+      },
+      "taps": {
+        "name": "Number of draw-offs"
+      },
+      "standby_time": {
+        "name": "Running time since last power failure"
+      },
+      "sound": {
+        "name": "Beep",
+        "state": {
+          "on": "On",
+          "off": "Off"
+        }
+      }
+    },
+    "binary_sensor": {
+      "water_flowing": {
+        "name": "Water flowing"
+      },
+      "connected": {
+        "name": "Connected"
+      },
+      "problem": {
+        "name": "Fault"
+      }
+    },
+    "button": {
+      "apply_preset": {
+        "name": "Apply temperature memory {number}"
+      }
+    },
+    "switch": {
+      "sound_switch": {
+        "name": "Beep"
+      }
+    }
+  }
+}

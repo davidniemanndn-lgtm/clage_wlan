@@ -1,0 +1,116 @@
+{
+  "entity": {
+    "water_heater": {
+      "heater": {
+        "default": "mdi:water-boiler"
+      }
+    },
+    "sensor": {
+      "outlet_temperature": {
+        "default": "mdi:thermometer-water"
+      },
+      "inlet_temperature": {
+        "default": "mdi:thermometer-low"
+      },
+      "setpoint": {
+        "default": "mdi:thermostat"
+      },
+      "flow": {
+        "default": "mdi:waves-arrow-right"
+      },
+      "power": {
+        "default": "mdi:flash"
+      },
+      "energy_total": {
+        "default": "mdi:lightning-bolt"
+      },
+      "water_total": {
+        "default": "mdi:water"
+      },
+      "usage_time": {
+        "default": "mdi:timer-outline"
+      },
+      "valve_position": {
+        "default": "mdi:valve"
+      },
+      "preset_1": {
+        "default": "mdi:numeric-1-box-outline"
+      },
+      "preset_2": {
+        "default": "mdi:numeric-2-box-outline"
+      },
+      "preset_3": {
+        "default": "mdi:numeric-3-box-outline"
+      },
+      "preset_4": {
+        "default": "mdi:numeric-4-box-outline"
+      },
+      "scald_protection": {
+        "default": "mdi:shield-alert-outline"
+      },
+      "flow_limit": {
+        "default": "mdi:speedometer"
+      },
+      "flow_limit_value": {
+        "default": "mdi:speedometer"
+      },
+      "power_max": {
+        "default": "mdi:flash-outline"
+      },
+      "error": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "power_costs": {
+        "default": "mdi:currency-eur"
+      },
+      "lifetime": {
+        "default": "mdi:clock-outline"
+      },
+      "software": {
+        "default": "mdi:chip"
+      },
+      "heater_id": {
+        "default": "mdi:identifier"
+      },
+      "serial": {
+        "default": "mdi:barcode"
+      },
+      "device_name": {
+        "default": "mdi:label-outline"
+      },
+      "taps": {
+        "default": "mdi:counter"
+      },
+      "standby_time": {
+        "default": "mdi:power-plug-outline"
+      },
+      "sound": {
+        "default": "mdi:volume-high",
+        "state": {
+          "off": "mdi:volume-off"
+        }
+      }
+    },
+    "binary_sensor": {
+      "water_flowing": {
+        "default": "mdi:water-off",
+        "state": {
+          "on": "mdi:water"
+        }
+      }
+    },
+    "button": {
+      "apply_preset": {
+        "default": "mdi:thermometer-check"
+      }
+    },
+    "switch": {
+      "sound_switch": {
+        "default": "mdi:volume-high",
+        "state": {
+          "off": "mdi:volume-off"
+        }
+      }
+    }
+  }
+}

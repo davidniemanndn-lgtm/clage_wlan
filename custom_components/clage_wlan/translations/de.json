@@ -1,0 +1,156 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "CLAGE WLAN DSX (unofficial)",
+        "description": "Wie soll der Durchlauferhitzer eingerichtet werden?",
+        "menu_options": {
+          "import_existing": "Aus der Integration „CLAGE Homeserver“ übernehmen",
+          "manual": "Manuell eingeben"
+        }
+      },
+      "import_existing": {
+        "title": "Aus CLAGE Homeserver übernehmen",
+        "description": "IP-Adresse, IDs und Passwort werden aus dem vorhandenen Eintrag übernommen. Die alte Integration bleibt unverändert.",
+        "data": {
+          "entry": "Durchlauferhitzer"
+        }
+      },
+      "manual": {
+        "title": "Durchlauferhitzer einrichten",
+        "description": "IP-Adresse des Durchlauferhitzers im WLAN. Die Heater-ID steht in der CLAGE Smart Control App, das Standard-Passwort ist „smart“.",
+        "data": {
+          "name": "Name",
+          "host": "IP-Adresse",
+          "heater_id": "Heater-ID",
+          "homeserver_id": "Geräte-ID / MAC (optional)",
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Der Durchlauferhitzer ist nicht erreichbar oder kennt diese Heater-ID nicht.",
+      "invalid_auth": "Das Passwort wurde abgelehnt."
+    },
+    "abort": {
+      "already_configured": "Dieser Durchlauferhitzer ist bereits eingerichtet.",
+      "nothing_to_import": "Es gibt keinen Eintrag mehr, der übernommen werden kann."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outlet_temperature": {
+        "name": "Auslauftemperatur"
+      },
+      "inlet_temperature": {
+        "name": "Einlauftemperatur"
+      },
+      "setpoint": {
+        "name": "Solltemperatur"
+      },
+      "flow": {
+        "name": "Durchfluss"
+      },
+      "power": {
+        "name": "Leistung"
+      },
+      "energy_total": {
+        "name": "Energieverbrauch gesamt"
+      },
+      "water_total": {
+        "name": "Wasserverbrauch gesamt"
+      },
+      "usage_time": {
+        "name": "Nutzungsdauer gesamt"
+      },
+      "valve_position": {
+        "name": "Ventilposition"
+      },
+      "preset_1": {
+        "name": "Temperaturspeicher 1"
+      },
+      "preset_2": {
+        "name": "Temperaturspeicher 2"
+      },
+      "preset_3": {
+        "name": "Temperaturspeicher 3"
+      },
+      "preset_4": {
+        "name": "Temperaturspeicher 4"
+      },
+      "scald_protection": {
+        "name": "Verbrühschutz"
+      },
+      "flow_limit": {
+        "name": "Durchflussbegrenzung",
+        "state": {
+          "off": "Aus",
+          "eco": "ECO",
+          "auto": "Automatisch",
+          "limit": "Begrenzt"
+        }
+      },
+      "flow_limit_value": {
+        "name": "Durchflussbegrenzung Wert"
+      },
+      "power_max": {
+        "name": "Nennleistung"
+      },
+      "error": {
+        "name": "Fehlerstatus"
+      },
+      "power_costs": {
+        "name": "Strompreis im Gerät"
+      },
+      "lifetime": {
+        "name": "Betriebsstunden"
+      },
+      "software": {
+        "name": "Softwareversion"
+      },
+      "heater_id": {
+        "name": "Geräte-ID"
+      },
+      "serial": {
+        "name": "Seriennummer"
+      },
+      "device_name": {
+        "name": "Gerätename"
+      },
+      "taps": {
+        "name": "Anzahl Zapfungen"
+      },
+      "standby_time": {
+        "name": "Laufzeit seit letztem Stromausfall"
+      },
+      "sound": {
+        "name": "Signalton",
+        "state": {
+          "on": "An",
+          "off": "Aus"
+        }
+      }
+    },
+    "binary_sensor": {
+      "water_flowing": {
+        "name": "Wasser läuft"
+      },
+      "connected": {
+        "name": "Verbunden"
+      },
+      "problem": {
+        "name": "Störung"
+      }
+    },
+    "button": {
+      "apply_preset": {
+        "name": "Temperaturspeicher {number} anwenden"
+      }
+    },
+    "switch": {
+      "sound_switch": {
+        "name": "Signalton"
+      }
+    }
+  }
+}
