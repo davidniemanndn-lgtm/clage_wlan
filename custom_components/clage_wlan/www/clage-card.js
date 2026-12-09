@@ -7,6 +7,7 @@
  *   entity: water_heater.badezimmer_durchlauferhitzer_links
  *   name: Dusche                 (optional)
  *   layout: dial                 dial = runder Regler, compact = Schieberegler
+ *   theme: auto                  auto = wie HA, light = hell, dark = dunkel
  *   max_temp: 42                 (optional, höchstens Verbrühschutz des Geräts)
  *   show_presets: true           Kurzwahl-Tasten anzeigen
  *   kurzwahl_1..kurzwahl_3: 38   (optional, Standard 35 / 40 / 45 °C)
@@ -14,7 +15,7 @@
  *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.5";
+  const VERSION = "2026.12.6";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 108, CX = 150, CY = 140, VB_W = 300, VB_H = 292;
@@ -115,9 +116,9 @@
   const CSS = `
     :host {
       display:block; font-family: system-ui, -apple-system, sans-serif;
-      --bg: linear-gradient(160deg, #efe6dd, #e8ebf0); --fg:#1f2433; --fg2:#4b5263; --fg3:#7a8190;
-      --track:#dde1e8; --disc:#f4f6f9; --disc-sh: rgba(0,0,0,0.12); --tick: rgba(30,40,60,0.18);
-      --raised: linear-gradient(145deg, #ffffff, #e6e9ee);
+      --bg: linear-gradient(160deg, #f0f0f1, #e6e7e9); --fg:#1f2125; --fg2:#4d5057; --fg3:#7c7f86;
+      --track:#dadbde; --disc:#f6f6f7; --disc-sh: rgba(0,0,0,0.12); --tick: rgba(30,40,60,0.18);
+      --raised: linear-gradient(145deg, #ffffff, #e7e8ea);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.12), -3px -3px 8px rgba(255,255,255,0.9);
       --sh-pressed: inset 3px 3px 7px rgba(0,0,0,0.15), inset -2px -2px 5px rgba(255,255,255,0.8);
       --tile-bg: rgba(0,0,0,0.04); --tile-sh: inset 1px 1px 3px rgba(0,0,0,0.08);
@@ -125,9 +126,9 @@
       --toggle-bg: rgba(0,0,0,0.12);
     }
     :host([dark]) {
-      --bg: linear-gradient(160deg, #2b2e3b, #1b1f2e); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
-      --track:#14161f; --disc:#20253a; --disc-sh: rgba(0,0,0,0.45); --tick: rgba(255,255,255,0.18);
-      --raised: linear-gradient(145deg, #353948, #252836);
+      --bg: linear-gradient(160deg, #2a2b2e, #202124); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
+      --track:#141517; --disc:#28292d; --disc-sh: rgba(0,0,0,0.45); --tick: rgba(255,255,255,0.16);
+      --raised: linear-gradient(145deg, #35363a, #27282b);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.45), -2px -2px 6px rgba(255,255,255,0.04);
       --sh-pressed: inset 3px 3px 7px rgba(0,0,0,0.6), inset -2px -2px 4px rgba(255,255,255,0.03);
       --tile-bg: rgba(0,0,0,0.18); --tile-sh: inset 1px 1px 3px rgba(0,0,0,0.4);
@@ -298,8 +299,9 @@
 
     set hass(hass) {
       this._hass = hass;
-      // hell oder dunkel wie das HA-Design
-      this.toggleAttribute("dark", Boolean(hass.themes && hass.themes.darkMode));
+      // hell oder dunkel: fest per Karteneinstellung oder wie das HA-Design
+      const mode = this._config.theme;
+      this.toggleAttribute("dark", mode === "dark" || (mode !== "light" && Boolean(hass.themes && hass.themes.darkMode)));
       if (!this._built) this._build();
       this._update();
       this._refreshToday();
@@ -803,6 +805,7 @@
     entity: "Durchlauferhitzer",
     name: "Name (optional)",
     layout: "Darstellung",
+    theme: "Design",
     max_temp: "Höchsttemperatur",
     show_presets: "Kurzwahl-Tasten anzeigen",
     kurzwahl_1: "Kurzwahl 1",
@@ -836,6 +839,19 @@
             options: [
               { value: "dial", label: "Rund (Regler)" },
               { value: "compact", label: "Kompakt (Schieberegler)" },
+            ],
+          },
+        },
+      },
+      {
+        name: "theme",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "auto", label: "Automatisch (wie Home Assistant)" },
+              { value: "light", label: "Hell" },
+              { value: "dark", label: "Dunkel" },
             ],
           },
         },
@@ -883,7 +899,7 @@
 
   class ClageCardEditor extends HTMLElement {
     setConfig(config) {
-      const cfg = { show_presets: true, layout: "dial", ...config };
+      const cfg = { show_presets: true, layout: "dial", theme: "auto", ...config };
       if (!Array.isArray(cfg.info)) cfg.info = cfg.show_info === false ? [] : [...DEFAULT_INFO];
       cfg.info = cfg.info.filter((k) => INFO_ITEMS[k]);
       delete cfg.show_info;

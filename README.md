@@ -62,6 +62,7 @@ type: custom:clage-card
 entity: water_heater.bathroom_heater
 name: Shower            # optional
 layout: dial            # dial = round dial, compact = slider
+theme: auto             # auto = like the HA theme, light, dark
 max_temp: 42            # optional, at most the scald protection of the device
 show_presets: true      # quick-select buttons
 kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)
