@@ -15,7 +15,7 @@
  *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.8";
+  const VERSION = "2026.12.9";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 108, CX = 150, CY = 140, VB_W = 300, VB_H = 292;
@@ -73,10 +73,10 @@
   // Skalenstriche zwischen Ring und Mitte, jeder fünfte länger
   const ticks = () => {
     let s = "";
-    for (let i = 0; i <= 50; i++) {
-      const deg = START + (i * ARC) / 50;
-      const [x1, y1] = polar(deg, i % 5 ? 86 : 82);
-      const [x2, y2] = polar(deg, 91);
+    for (let i = 0; i <= 100; i++) {
+      const deg = START + (i * ARC) / 100;
+      const [x1, y1] = polar(deg, i % 10 ? 85 : 81);
+      const [x2, y2] = polar(deg, 90);
       s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
     }
     return s;
@@ -116,8 +116,8 @@
   const CSS = `
     :host {
       display:block; font-family: system-ui, -apple-system, sans-serif;
-      --bg: rgba(246,246,248,0.88); --glass-top: rgba(255,255,255,0.9); --glass-bot: rgba(0,0,0,0.08); --fg:#1f2125; --fg2:#45484f; --fg3:#666a72;
-      --track:#dadbde; --disc:#f6f6f7; --disc-sh: rgba(0,0,0,0.12); --tick: rgba(30,40,60,0.18);
+      --bg: linear-gradient(160deg, rgba(252,252,253,0.92), rgba(229,230,233,0.92)); --glass-top: rgba(255,255,255,0.9); --glass-bot: rgba(0,0,0,0.08); --fg:#1f2125; --fg2:#45484f; --fg3:#666a72;
+      --track:#e2e4e8; --rim: rgba(0,0,0,0.10); --rim-hi: rgba(255,255,255,0.95); --groove-sh: rgba(0,0,0,0.10); --arc-mix:#fff; --disc:#ffffff; --disc2:#e9ebee; --disc-sh: rgba(0,0,0,0.16); --tick: rgba(30,40,60,0.18);
       --raised: linear-gradient(145deg, #ffffff, #e7e8ea);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.12), -3px -3px 8px rgba(255,255,255,0.9);
       --sh-pressed: inset 3px 3px 7px rgba(0,0,0,0.15), inset -2px -2px 5px rgba(255,255,255,0.8);
@@ -126,8 +126,8 @@
       --toggle-bg: rgba(0,0,0,0.12);
     }
     :host([dark]) {
-      --bg: rgba(30,32,36,0.6); --glass-top: rgba(255,255,255,0.15); --glass-bot: rgba(0,0,0,0.4); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
-      --track:#141517; --disc:#28292d; --disc-sh: rgba(0,0,0,0.45); --tick: rgba(255,255,255,0.16);
+      --bg: linear-gradient(160deg, rgba(52,53,57,0.72), rgba(26,27,30,0.72)); --glass-top: rgba(255,255,255,0.15); --glass-bot: rgba(0,0,0,0.4); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
+      --track:#0f1012; --rim: rgba(255,255,255,0.09); --rim-hi: rgba(0,0,0,0.5); --groove-sh: rgba(0,0,0,0.6); --arc-mix:#000; --disc:#36373c; --disc2:#1e1f22; --disc-sh: rgba(0,0,0,0.6); --tick: rgba(255,255,255,0.16);
       --raised: linear-gradient(145deg, #35363a, #27282b);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.45), -2px -2px 6px rgba(255,255,255,0.04);
       --sh-pressed: inset 3px 3px 7px rgba(0,0,0,0.6), inset -2px -2px 4px rgba(255,255,255,0.03);
@@ -174,12 +174,12 @@
     /* runder Regler */
     .dial { position:relative; width:100%; max-width:300px; margin:2px auto 0; touch-action:none; container-type: inline-size; }
     .dial svg { width:100%; display:block; overflow:visible; }
-    .track { stroke: var(--track); }
-    .value { transition: stroke .4s, opacity .4s; }
-    .value.glow { filter: drop-shadow(0 0 7px var(--clage-color)); }
-    .value.dim { opacity:.8; }
-    .ticks line { stroke: var(--tick); stroke-width:1.2; }
-    .disc-bg { fill: var(--disc); filter: drop-shadow(0 6px 12px var(--disc-sh)); }
+    .rim-hi { stroke: var(--rim-hi); } .rim { stroke: var(--rim); } .track { stroke: var(--track); }
+    .value-edge { stroke: rgba(0,0,0,0.3); }
+    .value { transition: stroke .4s; stroke: color-mix(in srgb, var(--clage-color) 78%, var(--arc-mix)); }
+    .value.glow { stroke: var(--clage-color); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--clage-color) 70%, transparent)); }
+    .ticks line { stroke: var(--tick); stroke-width:1; }
+    .disc-bg { fill: url(#dsc); filter: drop-shadow(0 8px 14px var(--disc-sh)); }
     .knob-o { fill:#fff; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); cursor:grab; }
     .disc { position:absolute; left:${pct(CX - 76, VB_W)}; width:${pct(152, VB_W)}; top:${pct(CY - 76, VB_H)}; aspect-ratio:1;
       display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
@@ -341,8 +341,21 @@
         <div class="body">
           <div class="dial">
             <svg viewBox="0 0 ${VB_W} ${VB_H}">
-              <path class="track" d="${arcPath(START, START + ARC)}" fill="none" stroke-width="24" stroke-linecap="round"/>
-              <path class="value" fill="none" stroke-width="19" stroke-linecap="round"/>
+              <defs><radialGradient id="grv" gradientUnits="userSpaceOnUse" cx="${CX}" cy="${CY}" r="${R + 13}">
+                <stop offset="${((R - 13) / (R + 13)).toFixed(3)}" style="stop-color:var(--groove-sh)"/>
+                <stop offset="0.85" style="stop-color:var(--groove-sh);stop-opacity:0"/>
+                <stop offset="0.93" style="stop-color:var(--groove-sh);stop-opacity:0"/>
+                <stop offset="1" style="stop-color:var(--groove-sh)"/>
+              </radialGradient>
+              <radialGradient id="dsc" cx="50%" cy="28%" r="78%">
+                <stop offset="0" style="stop-color:var(--disc)"/><stop offset="1" style="stop-color:var(--disc2)"/>
+              </radialGradient></defs>
+              <path class="rim-hi" d="${arcPath(START, START + ARC)}" fill="none" stroke-width="30" stroke-linecap="round" transform="translate(0 1.2)"/>
+              <path class="rim" d="${arcPath(START, START + ARC)}" fill="none" stroke-width="30" stroke-linecap="round"/>
+              <path class="track" d="${arcPath(START, START + ARC)}" fill="none" stroke-width="26" stroke-linecap="round"/>
+              <path d="${arcPath(START, START + ARC)}" fill="none" stroke="url(#grv)" stroke-width="26" stroke-linecap="round"/>
+              <path class="value-edge" fill="none" stroke-width="19" stroke-linecap="round"/>
+              <path class="value" fill="none" stroke-width="16" stroke-linecap="round"/>
               <g class="ticks">${ticks()}</g>
               <circle class="disc-bg" cx="${CX}" cy="${CY}" r="76"/>
               <circle class="knob-o" r="13"/>
@@ -745,6 +758,7 @@
         const toDeg = START + Math.max(0.001, frac) * ARC;
         const value = root.querySelector(".value");
         value.setAttribute("d", arcPath(START, toDeg));
+        root.querySelector(".value-edge").setAttribute("d", arcPath(START, toDeg));
         value.setAttribute("stroke", color);
         value.classList.toggle("glow", Boolean(heating || problem));
         value.classList.toggle("dim", !heating && !problem);
