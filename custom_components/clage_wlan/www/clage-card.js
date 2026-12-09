@@ -15,7 +15,7 @@
  *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.7";
+  const VERSION = "2026.12.8";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 108, CX = 150, CY = 140, VB_W = 300, VB_H = 292;
@@ -116,7 +116,7 @@
   const CSS = `
     :host {
       display:block; font-family: system-ui, -apple-system, sans-serif;
-      --bg: rgba(255,255,255,0.55); --glass-top: rgba(255,255,255,0.8); --glass-bot: rgba(0,0,0,0.08); --fg:#1f2125; --fg2:#4d5057; --fg3:#7c7f86;
+      --bg: rgba(246,246,248,0.88); --glass-top: rgba(255,255,255,0.9); --glass-bot: rgba(0,0,0,0.08); --fg:#1f2125; --fg2:#45484f; --fg3:#666a72;
       --track:#dadbde; --disc:#f6f6f7; --disc-sh: rgba(0,0,0,0.12); --tick: rgba(30,40,60,0.18);
       --raised: linear-gradient(145deg, #ffffff, #e7e8ea);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.12), -3px -3px 8px rgba(255,255,255,0.9);
@@ -158,9 +158,11 @@
     .head.c .title { grid-column:auto; text-align:left; }
     .head.c .hright { grid-column:auto; }
     .icon-box { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer;
-      background: var(--raised); box-shadow: var(--sh-raised); color: var(--fg3); transition: color .3s, box-shadow .3s; }
+      background: var(--raised); box-shadow: var(--sh-raised); color: var(--fg3); transition: color .3s, box-shadow .3s, border-color .3s;
+      border:1.5px solid transparent; box-sizing:border-box; }
     .icon-box ha-icon { --mdc-icon-size:22px; }
-    .icon-box.on { color: var(--clage-color); box-shadow: var(--sh-pressed); }
+    .icon-box.on { color: var(--clage-color); border-color: var(--clage-color);
+      box-shadow: var(--sh-pressed), 0 0 8px color-mix(in srgb, var(--clage-color) 60%, transparent); }
     .icon-box.on ha-icon { filter: drop-shadow(0 0 5px var(--clage-color)); }
     .tbox { min-width:0; cursor:pointer; }
     .subtitle { font-size:0.75rem; color: var(--fg2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -213,10 +215,12 @@
     .limit.flash { color:#f59e0b; font-weight:600; }
 
     .presets { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:10px; margin-top:12px; }
-    .btn { height:38px; border-radius:12px; border:none; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; padding:0 6px;
+    .btn { height:38px; border-radius:12px; border:1.5px solid transparent; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; padding:0 6px;
       background: var(--raised); box-shadow: var(--sh-raised); color: var(--fg2); font-size:0.9rem; font-weight:600; transition: color .2s; }
     .btn ha-icon { --mdc-icon-size:20px; }
     .btn:active, .btn.active { box-shadow: var(--sh-pressed); color: var(--clage-color); }
+    .btn.active { border-color: var(--clage-color); background: var(--tile-bg);
+      box-shadow: var(--sh-pressed), 0 0 8px color-mix(in srgb, var(--clage-color) 60%, transparent); }
     .btn[disabled] { opacity:.35; cursor:not-allowed; }
     .btn.atmax { opacity:.45; }
     .btn.over { opacity:.4; text-decoration: line-through; }
@@ -225,7 +229,8 @@
     .chip { display:flex; align-items:center; gap:6px; cursor:pointer; border-radius:16px; padding:5px 12px; font-size:0.75rem; font-weight:600;
       background:none; border:1px solid var(--line); color: var(--fg3); transition: color .2s, border-color .2s; }
     .chip ha-icon { --mdc-icon-size:16px; }
-    .chip.on { color: var(--acc); border-color: var(--acc); }
+    .chip.on { color: var(--acc); border-color: var(--acc); background: var(--tile-bg);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 50%, transparent); }
 
     /* Werte: flach und vertieft, leuchten beim langen Drücken auf */
     .info { display:grid; gap:8px; margin-top:12px; }
@@ -236,7 +241,7 @@
     .tile.hold { border-color: var(--acc); box-shadow: var(--tile-sh), 0 0 10px var(--acc); }
 
     .auto { margin-top:12px; padding:10px 12px; border-radius:14px; background: var(--raised); box-shadow: var(--sh-raised); border:1px solid transparent; }
-    .auto.on { border-color: var(--acc); }
+    .auto.on { border-color: var(--acc); box-shadow: var(--sh-raised), 0 0 10px color-mix(in srgb, var(--acc) 40%, transparent); }
     .auto-row { display:flex; align-items:center; gap:12px; }
     .ab-icon { width:34px; height:34px; min-width:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
       color: var(--fg3); background: var(--tile-bg); box-shadow: var(--tile-sh); }
