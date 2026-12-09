@@ -15,7 +15,7 @@
  *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.6";
+  const VERSION = "2026.12.7";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
   const R = 108, CX = 150, CY = 140, VB_W = 300, VB_H = 292;
@@ -116,7 +116,7 @@
   const CSS = `
     :host {
       display:block; font-family: system-ui, -apple-system, sans-serif;
-      --bg: linear-gradient(160deg, #f0f0f1, #e6e7e9); --fg:#1f2125; --fg2:#4d5057; --fg3:#7c7f86;
+      --bg: rgba(255,255,255,0.55); --glass-top: rgba(255,255,255,0.8); --glass-bot: rgba(0,0,0,0.08); --fg:#1f2125; --fg2:#4d5057; --fg3:#7c7f86;
       --track:#dadbde; --disc:#f6f6f7; --disc-sh: rgba(0,0,0,0.12); --tick: rgba(30,40,60,0.18);
       --raised: linear-gradient(145deg, #ffffff, #e7e8ea);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.12), -3px -3px 8px rgba(255,255,255,0.9);
@@ -126,7 +126,7 @@
       --toggle-bg: rgba(0,0,0,0.12);
     }
     :host([dark]) {
-      --bg: linear-gradient(160deg, #2a2b2e, #202124); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
+      --bg: rgba(30,32,36,0.6); --glass-top: rgba(255,255,255,0.15); --glass-bot: rgba(0,0,0,0.4); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
       --track:#141517; --disc:#28292d; --disc-sh: rgba(0,0,0,0.45); --tick: rgba(255,255,255,0.16);
       --raised: linear-gradient(145deg, #35363a, #27282b);
       --sh-raised: 4px 4px 10px rgba(0,0,0,0.45), -2px -2px 6px rgba(255,255,255,0.04);
@@ -135,7 +135,9 @@
       --card-sh: 0 10px 24px rgba(0,0,0,0.35); --line: rgba(255,255,255,0.08); --acc:#60a5fa;
       --toggle-bg: rgba(0,0,0,0.45);
     }
-    ha-card { background: var(--bg); color: var(--fg); border-radius: 22px; border: none; box-shadow: var(--card-sh);
+    ha-card { background: var(--bg); color: var(--fg); border-radius: 22px; box-shadow: var(--card-sh);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.05); border-top: 1px solid var(--glass-top); border-bottom: 1px solid var(--glass-bot);
       padding: 14px 16px 16px; user-select:none; -webkit-user-select:none; }
     button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     ha-icon { display:flex; }
@@ -149,6 +151,7 @@
     .ib ha-icon { --mdc-icon-size:20px; }
     .ib.on { color: var(--acc); }
     .hdr { display:flex; gap:2px; }
+    .head > .icon-box { grid-column:1; justify-self:start; }
 
     /* Kopf kompakt: Symbol, Titel/Zeile, Soll-Wert */
     .head.c { grid-template-columns: auto 1fr auto auto; }
@@ -326,7 +329,10 @@
           <button class="ib dots" title="Details"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
         </div>`;
       const dialHtml = `
-        <div class="head"><div class="title"></div>${hright}</div>
+        <div class="head">
+          <div class="icon-box"><ha-icon icon="mdi:water-boiler"></ha-icon></div>
+          <div class="title"></div>${hright}
+        </div>
         <div class="body">
           <div class="dial">
             <svg viewBox="0 0 ${VB_W} ${VB_H}">
@@ -715,8 +721,8 @@
       const stateTxt = problem ? "Störung" : heating ? "Heizt" : "Bereit";
 
       const frac = isNaN(target) ? 0 : Math.max(0, Math.min(1, (target - lim.min) / (lim.max - lim.min || 1)));
+      root.querySelector(".icon-box").classList.toggle("on", Boolean(heating || problem));
       if (compact) {
-        root.querySelector(".icon-box").classList.toggle("on", Boolean(heating || problem));
         root.querySelector(".subtitle").textContent =
           `${stateTxt} · Ist ${fmt(a.current)} °C` + (heating ? ` · ${fmt(a.flow)} l/min` : "");
         targetEl.innerHTML = isNaN(target) ? "–" : `${fmt(target)}<small>°C</small>`;
