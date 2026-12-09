@@ -4,7 +4,7 @@ Custom integration that talks **directly over WLAN** to CLAGE instantaneous wate
 heaters with a built-in WLAN module (e.g. **CLAGE DSX Touch**). No CLAGE Homeserver,
 no cloud: the heater itself offers the "Homeserver" API in your local network.
 
-Includes a dashboard card (`custom:clage-card`) in the style of the ezaiot thermostat cards (light or dark like the HA theme), with a round dial or a compact slider. The ring colour follows the target temperature (green to red).
+Includes a dashboard card (`custom:clage-card`) in the Prism design of the [EZAIoT Bridge](https://github.com/davidniemanndn-lgtm/ezaiot_bridge) thermostat card (card colour from the HA theme, raised and recessed surfaces, ring with groove and scale), light or dark like the HA theme, with a round dial or a compact slider. The ring colour follows the target temperature (green to red).
 
 > **Not affiliated with or endorsed by CLAGE GmbH.**
 > The integration uses the heater's local API, which is not officially documented.
