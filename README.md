@@ -4,7 +4,7 @@ Custom integration that talks **directly over WLAN** to CLAGE instantaneous wate
 heaters with a built-in WLAN module (e.g. **CLAGE DSX Touch**). No CLAGE Homeserver,
 no cloud: the heater itself offers the "Homeserver" API in your local network.
 
-Includes a dashboard card (`custom:clage-card`) in the look of the Prism dashboard (BangerTech, MIT), with a round dial or a compact slider.
+Includes a dashboard card (`custom:clage-card`) in the style of the ezaiot thermostat cards (light or dark like the HA theme), with a round dial or a compact slider. The ring colour follows the target temperature (green to red).
 
 > **Not affiliated with or endorsed by CLAGE GmbH.**
 > The integration uses the heater's local API, which is not officially documented.
@@ -61,7 +61,7 @@ The card is loaded automatically by the integration, no resource needs to be add
 type: custom:clage-card
 entity: water_heater.bathroom_heater
 name: Shower            # optional
-layout: dial            # dial = round dial, compact = slider (both in the Prism look)
+layout: dial            # dial = round dial, compact = slider
 max_temp: 42            # optional, at most the scald protection of the device
 show_presets: true      # quick-select buttons
 kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)

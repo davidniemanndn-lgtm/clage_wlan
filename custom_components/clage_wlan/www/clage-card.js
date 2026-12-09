@@ -1,6 +1,7 @@
 /* CLAGE WLAN – Dashboard-Karte "custom:clage-card"
- * Durchlauferhitzer-Karte im Prism-Look (dunkles Glas, Tasten mit Tiefe).
- * Optik angelehnt an das Prism Dashboard (BangerTech, MIT License).
+ * Durchlauferhitzer-Karte in der Formensprache der ezaiot-Thermostate:
+ * dicker Ring mit Skala, weißer Knopf, große dünne Ziffern, hell oder dunkel
+ * je nach HA-Design. Ringfarbe nach Wunschtemperatur (grün → gelb → orange → rot).
  * Konfiguration (alles auch im grafischen Editor):
  *   type: custom:clage-card
  *   entity: water_heater.badezimmer_durchlauferhitzer_links
@@ -13,17 +14,33 @@
  *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
  */
 (() => {
-  const VERSION = "2026.12.4";
+  const VERSION = "2026.12.5";
   const ARC = 270; // Grad
   const START = 135; // Startwinkel (links unten)
-  const R = 80, CX = 100, CY = 100, VB_H = 172;
+  const R = 108, CX = 150, CY = 140, VB_W = 300, VB_H = 292;
+  const BTN_Y = 266; // Mitte der −/+ unter den Ring-Enden
   const LONG_PRESS_MS = 500;
-  const C_HEAT = "#fb923c", C_READY = "#60a5fa", C_ERR = "#f87171", C_COLD = "#3b82f6";
+  const C_ERR = "#ef4444";
+  // Farbe nach Temperatur: grün bis rot
+  const TEMP_STOPS = [[30, [34, 197, 94]], [37, [234, 179, 8]], [41, [249, 115, 22]], [45, [239, 68, 68]]];
+  const tempColor = (t) => {
+    if (t === null || isNaN(t)) return "rgb(148,163,184)";
+    if (t <= TEMP_STOPS[0][0]) return `rgb(${TEMP_STOPS[0][1]})`;
+    for (let i = 1; i < TEMP_STOPS.length; i++) {
+      const [t1, c1] = TEMP_STOPS[i];
+      if (t <= t1) {
+        const [t0, c0] = TEMP_STOPS[i - 1];
+        const f = (t - t0) / (t1 - t0);
+        return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * f))})`;
+      }
+    }
+    return `rgb(${TEMP_STOPS[TEMP_STOPS.length - 1][1]})`;
+  };
 
   // Werte unter dem Regler. sensor = translation_key des Sensors desselben Geräts;
   // stat = Zeitraum, dessen Zuwachs aus der Langzeitstatistik kommt (day / month);
   // cost = Energie mal Strompreis aus dem Gerät. Auslauf und Durchfluss stehen
-  // schon im Regler bzw. im Kopf.
+  // schon im Regler.
   const INFO_ITEMS = {
     power: { label: "Leistung", sensor: "power", unit: "kW", digits: 1 },
     energy_today: { label: "Energie heute", sensor: "energy_total", stat: "day", unit: "kWh", digits: 2 },
@@ -42,9 +59,9 @@
   const DEFAULT_INFO = ["power", "energy_today", "water_today"];
   const DEFAULT_KURZWAHL = [35, 40, 45];
 
-  const polar = (deg) => {
+  const polar = (deg, r = R) => {
     const rad = (deg * Math.PI) / 180;
-    return [CX + R * Math.cos(rad), CY + R * Math.sin(rad)];
+    return [CX + r * Math.cos(rad), CY + r * Math.sin(rad)];
   };
   const arcPath = (fromDeg, toDeg) => {
     const [x1, y1] = polar(fromDeg);
@@ -52,6 +69,18 @@
     const large = toDeg - fromDeg > 180 ? 1 : 0;
     return `M ${x1} ${y1} A ${R} ${R} 0 ${large} 1 ${x2} ${y2}`;
   };
+  // Skalenstriche zwischen Ring und Mitte, jeder fünfte länger
+  const ticks = () => {
+    let s = "";
+    for (let i = 0; i <= 50; i++) {
+      const deg = START + (i * ARC) / 50;
+      const [x1, y1] = polar(deg, i % 5 ? 86 : 82);
+      const [x2, y2] = polar(deg, 91);
+      s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    }
+    return s;
+  };
+  const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
   const fmt = (v, d = 1) => (v === null || v === undefined || v === "" || isNaN(v) ? "–" : Number(v).toFixed(d).replace(".", ","));
   const num = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
 
@@ -82,137 +111,150 @@
     return Number(at.max_temp ?? 60);
   };
 
-  // ------------------------------------------------------------ Prism-CSS
+  // ------------------------------------------------------------ CSS (hell / dunkel)
   const CSS = `
-    :host { display:block; font-family: system-ui, -apple-system, sans-serif; }
-    ha-card {
-      background: rgba(30,32,36,0.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);
-      border-top: 1px solid rgba(255,255,255,0.15); border-bottom: 1px solid rgba(0,0,0,0.4);
-      box-shadow: 0 10px 20px -5px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.3);
-      padding: 16px; color: #fff; user-select:none; -webkit-user-select:none;
-      --raised: linear-gradient(145deg, rgba(35,38,45,1), rgba(28,30,35,1));
-      --pressed: linear-gradient(145deg, rgba(25,27,30,1), rgba(30,32,38,1));
-      --sh-raised: 4px 4px 10px rgba(0,0,0,0.5), -2px -2px 6px rgba(255,255,255,0.03), inset 0 1px 2px rgba(255,255,255,0.05);
-      --sh-pressed: inset 3px 3px 8px rgba(0,0,0,0.7), inset -2px -2px 4px rgba(255,255,255,0.03);
+    :host {
+      display:block; font-family: system-ui, -apple-system, sans-serif;
+      --bg: linear-gradient(160deg, #efe6dd, #e8ebf0); --fg:#1f2433; --fg2:#4b5263; --fg3:#7a8190;
+      --track:#dde1e8; --disc:#f4f6f9; --disc-sh: rgba(0,0,0,0.12); --tick: rgba(30,40,60,0.18);
+      --raised: linear-gradient(145deg, #ffffff, #e6e9ee);
+      --sh-raised: 4px 4px 10px rgba(0,0,0,0.12), -3px -3px 8px rgba(255,255,255,0.9);
+      --sh-pressed: inset 3px 3px 7px rgba(0,0,0,0.15), inset -2px -2px 5px rgba(255,255,255,0.8);
+      --tile-bg: rgba(0,0,0,0.04); --tile-sh: inset 1px 1px 3px rgba(0,0,0,0.08);
+      --card-sh: 0 10px 24px rgba(0,0,0,0.12); --line: rgba(0,0,0,0.1); --acc:#3b82f6;
+      --toggle-bg: rgba(0,0,0,0.12);
     }
-    button { font: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    :host([dark]) {
+      --bg: linear-gradient(160deg, #2b2e3b, #1b1f2e); --fg:#ffffff; --fg2: rgba(255,255,255,0.72); --fg3: rgba(255,255,255,0.45);
+      --track:#14161f; --disc:#20253a; --disc-sh: rgba(0,0,0,0.45); --tick: rgba(255,255,255,0.18);
+      --raised: linear-gradient(145deg, #353948, #252836);
+      --sh-raised: 4px 4px 10px rgba(0,0,0,0.45), -2px -2px 6px rgba(255,255,255,0.04);
+      --sh-pressed: inset 3px 3px 7px rgba(0,0,0,0.6), inset -2px -2px 4px rgba(255,255,255,0.03);
+      --tile-bg: rgba(0,0,0,0.18); --tile-sh: inset 1px 1px 3px rgba(0,0,0,0.4);
+      --card-sh: 0 10px 24px rgba(0,0,0,0.35); --line: rgba(255,255,255,0.08); --acc:#60a5fa;
+      --toggle-bg: rgba(0,0,0,0.45);
+    }
+    ha-card { background: var(--bg); color: var(--fg); border-radius: 22px; border: none; box-shadow: var(--card-sh);
+      padding: 14px 16px 16px; user-select:none; -webkit-user-select:none; }
+    button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     ha-icon { display:flex; }
     .hidden { display:none !important; }
 
-    .header { display:flex; gap:14px; align-items:center; margin-bottom:14px; }
-    .icon-box { width:40px; height:40px; min-width:40px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center;
-      background: var(--raised); color: rgba(255,255,255,0.4); border:1px solid rgba(255,255,255,0.05); box-shadow: var(--sh-raised);
-      transition: color .3s, box-shadow .3s, background .3s; }
-    .icon-box ha-icon { --mdc-icon-size:22px; }
-    .icon-box.on { background: var(--pressed); box-shadow: var(--sh-pressed); color: var(--clage-color); }
-    .icon-box.on ha-icon { filter: drop-shadow(0 0 6px var(--clage-color)); }
-    .info-head { flex:1; min-width:0; cursor:pointer; }
-    .title { font-size:1.125rem; font-weight:700; color: rgba(255,255,255,0.9); line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .subtitle { font-size:0.75rem; font-weight:500; color: rgba(255,255,255,0.6); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .big { text-align:right; }
-    .big .v { font-size:1.7rem; font-weight:600; line-height:1; white-space:nowrap; }
-    .big .v small { font-size:0.85rem; color: rgba(255,255,255,0.55); font-weight:500; margin-left:1px; }
-    .big .l { font-size:0.68rem; color: rgba(255,255,255,0.45); margin-top:3px; }
-    .hdr { display:flex; gap:6px; }
-    .mini { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0;
-      color: rgba(255,255,255,0.45); background: var(--raised); border:1px solid rgba(255,255,255,0.05);
-      box-shadow: 3px 3px 8px rgba(0,0,0,0.45), -1px -1px 4px rgba(255,255,255,0.03); transition: color .2s; }
-    .mini ha-icon { --mdc-icon-size:18px; }
-    .mini.on { color:#60a5fa; box-shadow: var(--sh-pressed); background: var(--pressed); }
-    .mini.on ha-icon { filter: drop-shadow(0 0 5px rgba(96,165,250,0.6)); }
+    /* Kopf: Titel in der Mitte, rechts Symbole und Menü-Punkte */
+    .head { display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; gap:8px; min-height:32px; }
+    .title { grid-column:2; text-align:center; font-weight:600; font-size:1.06rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+    .hright { grid-column:3; justify-self:end; display:flex; align-items:center; gap:2px; }
+    .ib { background:none; border:none; padding:5px; border-radius:50%; cursor:pointer; color: var(--fg3); display:flex; }
+    .ib ha-icon { --mdc-icon-size:20px; }
+    .ib.on { color: var(--acc); }
+    .hdr { display:flex; gap:2px; }
 
-    .btn { height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; padding:0 6px;
-      background: var(--raised); border:1px solid rgba(255,255,255,0.05); box-shadow: var(--sh-raised);
-      color: rgba(255,255,255,0.65); font-size:0.9rem; font-weight:600; transition: color .2s, background .2s; }
+    /* Kopf kompakt: Symbol, Titel/Zeile, Soll-Wert */
+    .head.c { grid-template-columns: auto 1fr auto auto; }
+    .head.c .title { grid-column:auto; text-align:left; }
+    .head.c .hright { grid-column:auto; }
+    .icon-box { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer;
+      background: var(--raised); box-shadow: var(--sh-raised); color: var(--fg3); transition: color .3s, box-shadow .3s; }
+    .icon-box ha-icon { --mdc-icon-size:22px; }
+    .icon-box.on { color: var(--clage-color); box-shadow: var(--sh-pressed); }
+    .icon-box.on ha-icon { filter: drop-shadow(0 0 5px var(--clage-color)); }
+    .tbox { min-width:0; cursor:pointer; }
+    .subtitle { font-size:0.75rem; color: var(--fg2); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .big { text-align:right; }
+    .big .v { font-size:1.75rem; font-weight:300; line-height:1; white-space:nowrap; }
+    .big .v small { font-size:0.85rem; color: var(--fg2); margin-left:1px; }
+    .big .l { font-size:0.68rem; color: var(--fg3); margin-top:3px; }
+
+    /* runder Regler */
+    .dial { position:relative; width:100%; max-width:300px; margin:2px auto 0; touch-action:none; container-type: inline-size; }
+    .dial svg { width:100%; display:block; overflow:visible; }
+    .track { stroke: var(--track); }
+    .value { transition: stroke .4s, opacity .4s; }
+    .value.glow { filter: drop-shadow(0 0 7px var(--clage-color)); }
+    .value.dim { opacity:.8; }
+    .ticks line { stroke: var(--tick); stroke-width:1.2; }
+    .disc-bg { fill: var(--disc); filter: drop-shadow(0 6px 12px var(--disc-sh)); }
+    .knob-o { fill:#fff; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); cursor:grab; }
+    .disc { position:absolute; left:${pct(CX - 76, VB_W)}; width:${pct(152, VB_W)}; top:${pct(CY - 76, VB_H)}; aspect-ratio:1;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+    .state { display:flex; align-items:center; gap:4px; font-size:4.2cqw; color: var(--fg2); }
+    .state ha-icon { --mdc-icon-size:4.6cqw; }
+    .state.heat { color: var(--clage-color); font-weight:600; }
+    .target { font-size:16cqw; line-height:1; font-weight:300; margin:1.2cqw 0 1.8cqw; position:relative; }
+    .target sup { font-size:5cqw; vertical-align: top; position:relative; top:1cqw; margin-left:1px; color: var(--fg2); }
+    .sub { display:flex; flex-direction:column; align-items:center; gap:1.2cqw; font-size:4.2cqw; color: var(--fg2); }
+    .sub span { display:flex; align-items:center; gap:1.6cqw; }
+    .sub ha-icon { --mdc-icon-size:4.8cqw; }
+    .rb { position:absolute; width:15.3%; aspect-ratio:1; border-radius:50%; border:none; padding:0; cursor:pointer; display:flex; align-items:center; justify-content:center;
+      background: var(--raised); box-shadow: var(--sh-raised); color: var(--fg); top:${pct(BTN_Y, VB_H)}; transform: translate(-50%, -50%); }
+    .rb ha-icon { --mdc-icon-size:7cqw; }
+    .rb:active { box-shadow: var(--sh-pressed); }
+    .rb.minus { left:${pct(CX - 80, VB_W)}; } .rb.plus { left:${pct(CX + 80, VB_W)}; }
+    .rb[disabled], .rb.atmax { opacity:.4; }
+    .dial .limit { position:absolute; left:50%; top:${pct(BTN_Y, VB_H)}; transform: translate(-50%, -50%); width:34%;
+      flex-direction:column; text-align:center; white-space:normal; gap:1px; }
+
+    /* kompakt */
+    .scale { display:flex; justify-content:space-between; gap:8px; font-size:0.7rem; color: var(--fg3); margin-top:10px; }
+    .trk-hit { padding:6px 0 14px; cursor:pointer; touch-action:none; }
+    .trk { height:14px; border-radius:14px; background: var(--track); position:relative; overflow:hidden; box-shadow: var(--tile-sh); }
+    .fill { position:absolute; left:0; top:0; bottom:0; border-radius:14px; transition: width .3s ease-out; }
+    .fill.glow { box-shadow: 0 0 8px var(--clage-color); }
+    .row { display:flex; gap:8px; align-items:center; }
+    .row .presets { flex:1; margin:0; }
+    .btn.sq { width:40px; min-width:40px; padding:0; border-radius:50%; }
+
+    .limit { display:flex; align-items:center; justify-content:center; gap:4px; font-size:0.68rem; line-height:13px; color: var(--fg3); transition: color .3s; white-space:nowrap; }
+    .limit ha-icon { --mdc-icon-size:14px; }
+    .limit.flash { color:#f59e0b; font-weight:600; }
+
+    .presets { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:10px; margin-top:12px; }
+    .btn { height:38px; border-radius:12px; border:none; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; padding:0 6px;
+      background: var(--raised); box-shadow: var(--sh-raised); color: var(--fg2); font-size:0.9rem; font-weight:600; transition: color .2s; }
     .btn ha-icon { --mdc-icon-size:20px; }
-    @media (hover: hover) { .btn:hover:not(.active):not([disabled]) { color: var(--clage-color); } }
-    .btn:active, .btn.active { background: var(--pressed); box-shadow: var(--sh-pressed); color: var(--clage-color); border-top:1px solid rgba(0,0,0,0.4); }
-    .btn.active { text-shadow: 0 0 8px var(--clage-color); }
+    .btn:active, .btn.active { box-shadow: var(--sh-pressed); color: var(--clage-color); }
     .btn[disabled] { opacity:.35; cursor:not-allowed; }
     .btn.atmax { opacity:.45; }
     .btn.over { opacity:.4; text-decoration: line-through; }
-    .btn.sq { width:40px; min-width:40px; padding:0; }
-
-    /* runder Regler */
-    .dial { position:relative; width:100%; max-width:300px; margin:0 auto; touch-action:none; container-type: inline-size; }
-    .dial svg { width:100%; display:block; overflow:visible; }
-    .track { stroke: rgba(10,11,13,0.9); }
-    .value { transition: stroke .3s; filter: drop-shadow(0 0 5px var(--clage-color)); }
-    .knob { cursor:grab; fill:#e5e7eb; stroke: rgba(0,0,0,0.45); stroke-width:2; filter: drop-shadow(0 1px 3px rgba(0,0,0,.7)); }
-    .disc { position:absolute; left:20%; width:60%; top:${((CY - 60) / VB_H) * 100}%; aspect-ratio:1; border-radius:50%;
-      background: linear-gradient(145deg, rgba(26,28,32,1), rgba(34,37,43,1));
-      box-shadow: inset 4px 4px 10px rgba(0,0,0,0.6), inset -2px -2px 6px rgba(255,255,255,0.03);
-      display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
-    .state { font-size:4.4cqw; color: var(--clage-color); font-weight:600; }
-    .target { font-size:15cqw; line-height:1; font-weight:600; margin:1cqw 0; }
-    .target sup { font-size:5.5cqw; vertical-align: top; position:relative; top:1.6cqw; margin-left:1px; color: rgba(255,255,255,0.6); font-weight:500; }
-    .target small { font-size:7cqw; }
-    .sub { font-size:4.4cqw; color: rgba(255,255,255,0.6); }
-    .ctl { display:flex; align-items:center; gap:10px; margin-top:-6px; }
-    .ctl .limit { flex:1; justify-content:center; }
-
-    /* kompakt */
-    .scale { display:flex; justify-content:space-between; gap:8px; font-size:0.7rem; color: rgba(255,255,255,0.4); }
-    .trk-hit { padding:6px 0 14px; cursor:pointer; touch-action:none; }
-    .trk { height:12px; border-radius:12px; background: rgba(20,20,20,0.8); position:relative; overflow:hidden;
-      box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8), inset -1px -1px 2px rgba(255,255,255,0.1);
-      border-bottom:1px solid rgba(255,255,255,0.05); border-top:1px solid rgba(0,0,0,0.4); }
-    .fill { position:absolute; left:0; top:0; bottom:0; border-radius:12px; transition: width .3s ease-out; }
-    .row { display:flex; gap:8px; align-items:center; }
-    .row .presets { flex:1; margin:0; }
-
-    .limit { display:flex; align-items:center; gap:4px; font-size:0.7rem; line-height:14px; color: rgba(255,255,255,0.45); transition: color .3s; white-space:nowrap; }
-    .limit ha-icon { --mdc-icon-size:14px; }
-    .limit.flash { color:#fbbf24; font-weight:600; }
-    .presets { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:10px; margin-top:14px; }
 
     .chips { display:flex; justify-content:center; gap:8px; margin-top:12px; }
     .chip { display:flex; align-items:center; gap:6px; cursor:pointer; border-radius:16px; padding:5px 12px; font-size:0.75rem; font-weight:600;
-      background:none; border:1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.5); transition: color .2s, border-color .2s; }
+      background:none; border:1px solid var(--line); color: var(--fg3); transition: color .2s, border-color .2s; }
     .chip ha-icon { --mdc-icon-size:16px; }
-    .chip.on { color:#60a5fa; border-color: rgba(96,165,250,0.35); }
+    .chip.on { color: var(--acc); border-color: var(--acc); }
 
     /* Werte: flach und vertieft, leuchten beim langen Drücken auf */
     .info { display:grid; gap:8px; margin-top:12px; }
-    .tile { border-radius:10px; padding:7px 4px; text-align:center; cursor:default; -webkit-touch-callout:none;
-      background: rgba(0,0,0,0.18); box-shadow: inset 1px 1px 3px rgba(0,0,0,0.45); border:1px solid transparent;
-      font-size:0.68rem; color: rgba(255,255,255,0.45); transition: border-color .45s ease, box-shadow .45s ease; }
-    .tile b { display:block; font-size:0.88rem; font-weight:600; color: rgba(255,255,255,0.85); margin-bottom:1px; white-space:nowrap; }
-    .tile.hold { border-color: rgba(96,165,250,0.6); box-shadow: inset 1px 1px 3px rgba(0,0,0,0.45), 0 0 10px rgba(96,165,250,0.35); }
+    .tile { border-radius:10px; padding:7px 4px; text-align:center; -webkit-touch-callout:none;
+      background: var(--tile-bg); box-shadow: var(--tile-sh); border:1px solid transparent;
+      font-size:0.68rem; color: var(--fg3); transition: border-color .45s ease, box-shadow .45s ease; }
+    .tile b { display:block; font-size:0.88rem; font-weight:600; color: var(--fg); margin-bottom:1px; white-space:nowrap; }
+    .tile.hold { border-color: var(--acc); box-shadow: var(--tile-sh), 0 0 10px var(--acc); }
 
-    .auto { margin-top:12px; padding:10px 12px; border-radius:14px; background: var(--raised); border:1px solid rgba(255,255,255,0.06);
-      box-shadow: 4px 4px 10px rgba(0,0,0,0.45), -2px -2px 6px rgba(255,255,255,0.03); }
-    .auto.on { border-color: rgba(96,165,250,0.4); }
+    .auto { margin-top:12px; padding:10px 12px; border-radius:14px; background: var(--raised); box-shadow: var(--sh-raised); border:1px solid transparent; }
+    .auto.on { border-color: var(--acc); }
     .auto-row { display:flex; align-items:center; gap:12px; }
     .ab-icon { width:34px; height:34px; min-width:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-      color: rgba(255,255,255,0.4); background: rgba(20,20,20,0.7); box-shadow: inset 2px 2px 5px rgba(0,0,0,0.6); }
+      color: var(--fg3); background: var(--tile-bg); box-shadow: var(--tile-sh); }
     .ab-icon ha-icon { --mdc-icon-size:18px; }
-    .auto.on .ab-icon { color:#60a5fa; }
-    .auto.on .ab-icon ha-icon { filter: drop-shadow(0 0 5px rgba(96,165,250,0.6)); }
+    .auto.on .ab-icon { color: var(--acc); }
     .ab-text { flex:1; min-width:0; }
-    .auto-label { font-weight:700; font-size:0.9rem; color: rgba(255,255,255,0.9); }
-    .auto-state { font-size:0.75rem; color: rgba(255,255,255,0.55); }
+    .auto-label { font-weight:700; font-size:0.9rem; }
+    .auto-state { font-size:0.75rem; color: var(--fg2); }
     .toggle { width:36px; min-width:36px; height:20px; border-radius:12px; position:relative; cursor:pointer; padding:0; border:none;
-      background: rgba(20,20,20,0.9); box-shadow: inset 2px 2px 4px rgba(0,0,0,0.8), inset -1px -1px 2px rgba(255,255,255,0.08); transition: background .2s; }
+      background: var(--toggle-bg); box-shadow: inset 2px 2px 4px rgba(0,0,0,0.3); transition: background .2s; }
     .toggle::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%;
-      background: rgba(255,255,255,0.55); transition: transform .2s, background .2s; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
-    .toggle.on { background: rgba(59,130,246,0.35); }
-    .toggle.on::after { transform: translateX(16px); background:#60a5fa; box-shadow: 0 0 6px rgba(96,165,250,0.7); }
-    .auto-thr-row { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.8rem; color: rgba(255,255,255,0.6); }
-    .auto-thr-row ha-slider { flex:1; --md-sys-color-primary:#60a5fa; --md-sys-color-on-primary:#fff; --md-sys-color-outline-variant: rgba(255,255,255,0.15); }
+      background:#fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+    .toggle.on { background: var(--acc); }
+    .toggle.on::after { transform: translateX(16px); }
+    .auto-thr-row { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.8rem; color: var(--fg2); }
+    .auto-thr-row ha-slider { flex:1; --md-sys-color-primary: var(--acc); }
     .auto-thr-row > span { white-space:nowrap; }
-    .auto-thr-val { min-width:72px; text-align:right; color: rgba(255,255,255,0.9); }
-    .auto-hint { margin-top:2px; font-size:0.72rem; color: rgba(255,255,255,0.45); }
+    .auto-thr-val { min-width:72px; text-align:right; color: var(--fg); }
+    .auto-hint { margin-top:2px; font-size:0.72rem; color: var(--fg3); }
 
-    .error { margin-top:10px; padding:6px 10px; border-radius:10px; background: rgba(248,113,113,0.15); color:#fca5a5; font-size:0.8rem; text-align:center; }
+    .error { margin-top:10px; padding:6px 10px; border-radius:10px; background: rgba(239,68,68,0.15); color:${C_ERR}; font-size:0.8rem; text-align:center; }
     .unavailable { opacity:.45; pointer-events:none; }
-
-    @media (max-width: 768px) {
-      ha-card { padding:12px; border-radius:16px; }
-      .btn { height:36px; border-radius:10px; } .btn.sq { width:36px; min-width:36px; }
-      .trk { height:10px; }
-    }
   `;
 
   class ClageCard extends HTMLElement {
@@ -256,6 +298,8 @@
 
     set hass(hass) {
       this._hass = hass;
+      // hell oder dunkel wie das HA-Design
+      this.toggleAttribute("dark", Boolean(hass.themes && hass.themes.darkMode));
       if (!this._built) this._build();
       this._update();
       this._refreshToday();
@@ -271,44 +315,55 @@
 
     _build() {
       const compact = this._compact();
-      const minus = `<button class="btn sq minus" title="Kälter"><ha-icon icon="mdi:minus"></ha-icon></button>`;
-      const plus = `<button class="btn sq plus" title="Wärmer"><ha-icon icon="mdi:plus"></ha-icon></button>`;
-      const dialHtml = `
-        <div class="dial">
-          <svg viewBox="0 0 200 ${VB_H}">
-            <defs><linearGradient id="clg" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="180" y2="0">
-              <stop offset="0" stop-color="${C_COLD}"/><stop class="stop2" offset="1" stop-color="${C_HEAT}"/>
-            </linearGradient></defs>
-            <path class="track" d="${arcPath(START, START + ARC)}" fill="none" stroke-width="14" stroke-linecap="round"/>
-            <path class="value" fill="none" stroke="url(#clg)" stroke-width="10" stroke-linecap="round"/>
-            <circle class="knob" r="8"/>
-          </svg>
-          <div class="disc">
-            <div class="state"></div>
-            <div class="target"></div>
-            <div class="sub"></div>
+      const hright = `
+        <div class="hright">
+          <div class="hdr">
+            <button class="ib info-btn" title="Werte"><ha-icon icon="mdi:chart-bar"></ha-icon></button>
+            <button class="ib auto-btn" title="Automatik"><ha-icon icon="mdi:auto-mode"></ha-icon></button>
           </div>
-        </div>
-        <div class="ctl">${minus}<div class="limit"></div>${plus}</div>
-        <div class="presets"></div>`;
+          <button class="ib dots" title="Details"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
+        </div>`;
+      const dialHtml = `
+        <div class="head"><div class="title"></div>${hright}</div>
+        <div class="body">
+          <div class="dial">
+            <svg viewBox="0 0 ${VB_W} ${VB_H}">
+              <path class="track" d="${arcPath(START, START + ARC)}" fill="none" stroke-width="24" stroke-linecap="round"/>
+              <path class="value" fill="none" stroke-width="19" stroke-linecap="round"/>
+              <g class="ticks">${ticks()}</g>
+              <circle class="disc-bg" cx="${CX}" cy="${CY}" r="76"/>
+              <circle class="knob-o" r="13"/>
+              <circle class="knob-i" r="6"/>
+            </svg>
+            <div class="disc">
+              <div class="state"></div>
+              <div class="target"></div>
+              <div class="sub"></div>
+            </div>
+            <button class="rb minus" title="Kälter"><ha-icon icon="mdi:minus"></ha-icon></button>
+            <div class="limit"></div>
+            <button class="rb plus" title="Wärmer"><ha-icon icon="mdi:plus"></ha-icon></button>
+          </div>
+          <div class="presets"></div>`;
       const compactHtml = `
-        <div class="scale"><span class="minlbl"></span><span class="limit"></span></div>
-        <div class="trk-hit"><div class="trk"><div class="fill"></div></div></div>
-        <div class="row">${minus}<div class="presets"></div>${plus}</div>`;
+        <div class="head c">
+          <div class="icon-box"><ha-icon icon="mdi:water-boiler"></ha-icon></div>
+          <div class="tbox"><div class="title"></div><div class="subtitle"></div></div>
+          <div class="big"><div class="v target"></div><div class="l">Soll</div></div>
+          ${hright}
+        </div>
+        <div class="body">
+          <div class="scale"><span class="minlbl"></span><span class="limit"></span></div>
+          <div class="trk-hit"><div class="trk"><div class="fill"></div></div></div>
+          <div class="row">
+            <button class="btn sq minus" title="Kälter"><ha-icon icon="mdi:minus"></ha-icon></button>
+            <div class="presets"></div>
+            <button class="btn sq plus" title="Wärmer"><ha-icon icon="mdi:plus"></ha-icon></button>
+          </div>`;
       this.shadowRoot.innerHTML = `
         <style>${CSS}</style>
         <ha-card>
-          <div class="header">
-            <div class="icon-box"><ha-icon icon="mdi:water-boiler"></ha-icon></div>
-            <div class="info-head"><div class="title"></div><div class="subtitle"></div></div>
-            ${compact ? `<div class="big"><div class="v target"></div><div class="l">Soll</div></div>` : ""}
-            <div class="hdr">
-              <button class="mini info-btn" title="Werte"><ha-icon icon="mdi:chart-bar"></ha-icon></button>
-              <button class="mini auto-btn" title="Automatik"><ha-icon icon="mdi:auto-mode"></ha-icon></button>
-            </div>
-          </div>
-          <div class="body">
-            ${compact ? compactHtml : dialHtml}
+          ${compact ? compactHtml : dialHtml}
             <div class="chips">
               <button class="chip info-btn"><ha-icon icon="mdi:chart-bar"></ha-icon>Werte</button>
               <button class="chip auto-btn"><ha-icon icon="mdi:auto-mode"></ha-icon>Automatik</button>
@@ -334,8 +389,11 @@
       root.querySelector(".minus").addEventListener("click", () => this._step(-1));
       root.querySelector(".plus").addEventListener("click", () => this._step(1));
       const more = () => this._openMoreInfo(this._config.entity);
-      root.querySelector(".icon-box").addEventListener("click", more);
-      root.querySelector(".info-head").addEventListener("click", more);
+      root.querySelectorAll(".dots, .title, .icon-box, .tbox").forEach((el) => el.addEventListener("click", (ev) => {
+        if (el.classList.contains("title") && el.closest(".tbox")) return; // Klick zählt schon für .tbox
+        ev.stopPropagation();
+        more();
+      }));
       root.querySelectorAll(".info-btn").forEach((b) => b.addEventListener("click", () => this._toggle("info")));
       root.querySelectorAll(".auto-btn").forEach((b) => b.addEventListener("click", () => this._toggle("auto")));
       root.querySelector(".auto-switch").addEventListener("click", (ev) => {
@@ -361,7 +419,7 @@
       const svg = this.shadowRoot.querySelector("svg");
       const toBox = (ev) => {
         const rect = svg.getBoundingClientRect();
-        return [((ev.clientX - rect.left) / rect.width) * 200 - CX, ((ev.clientY - rect.top) / rect.height) * VB_H - CY];
+        return [((ev.clientX - rect.left) / rect.width) * VB_W - CX, ((ev.clientY - rect.top) / rect.height) * VB_H - CY];
       };
       const onMove = (ev) => {
         if (!this._dragging) return;
@@ -378,7 +436,7 @@
         // nur am Ring greifen, nicht in der Mitte
         const [x, y] = toBox(ev);
         const d = Math.hypot(x, y);
-        if (d < R - 24 || d > R + 18) return;
+        if (d < R - 26 || d > R + 22) return;
         this._dragging = true;
         svg.setPointerCapture(ev.pointerId);
         onMove(ev);
@@ -637,7 +695,8 @@
       const targetEl = root.querySelector(".target");
       if (!a.st || a.st.state === "unavailable") {
         body.classList.add("unavailable");
-        root.querySelector(".subtitle").textContent = "Nicht erreichbar";
+        if (compact) root.querySelector(".subtitle").textContent = "Nicht erreichbar";
+        else root.querySelector(".state").textContent = "Nicht erreichbar";
         targetEl.innerHTML = "–";
         return;
       }
@@ -648,37 +707,48 @@
       const target = this._pending ?? Number(a.target);
       const heating = a.flowing || a.st.state === "electric";
       const problem = a.error && a.error !== "ok";
-      const color = problem ? C_ERR : heating ? C_HEAT : C_READY;
+      const color = problem ? C_ERR : tempColor(target);
       this.style.setProperty("--clage-color", color);
-      root.querySelector(".icon-box").classList.toggle("on", Boolean(heating || problem));
+      const stateIcon = problem ? "mdi:alert-circle-outline" : heating ? "mdi:fire" : "mdi:sleep";
       const stateTxt = problem ? "Störung" : heating ? "Heizt" : "Bereit";
 
       const frac = isNaN(target) ? 0 : Math.max(0, Math.min(1, (target - lim.min) / (lim.max - lim.min || 1)));
-      const flowTxt = `${fmt(a.flow)} l/min`;
       if (compact) {
+        root.querySelector(".icon-box").classList.toggle("on", Boolean(heating || problem));
         root.querySelector(".subtitle").textContent =
-          `${stateTxt} · Ist ${fmt(a.current)} °C` + (heating ? ` · ${flowTxt}` : "");
+          `${stateTxt} · Ist ${fmt(a.current)} °C` + (heating ? ` · ${fmt(a.flow)} l/min` : "");
         targetEl.innerHTML = isNaN(target) ? "–" : `${fmt(target)}<small>°C</small>`;
+        // Verlauf über die ganze Skala, die Füllung zeigt davon den Teil bis zum Soll-Wert
+        const span = lim.max - lim.min || 1;
+        const stops = TEMP_STOPS.map(([t]) => `${tempColor(t)} ${(((t - lim.min) / span) * 100).toFixed(1)}%`).join(", ");
         const fill = root.querySelector(".fill");
-        fill.style.width = `${Math.max(4, frac * 100)}%`;
-        fill.style.background = `linear-gradient(90deg, ${C_COLD}, ${color})`;
-        fill.style.boxShadow = `2px 0 6px ${color}66`;
+        const w = Math.max(4, frac * 100);
+        fill.style.width = `${w}%`;
+        fill.style.background = problem ? C_ERR : `linear-gradient(90deg, ${stops})`;
+        fill.style.backgroundSize = `${(100 / w) * 100}% 100%`;
+        fill.classList.toggle("glow", Boolean(heating));
         root.querySelector(".minlbl").textContent = `${fmt(lim.min, 0)} °C`;
       } else {
-        root.querySelector(".subtitle").textContent =
-          heating ? `${flowTxt} · ${fmt(a.power)} kW` : `Zulauf ${fmt(a.inlet)} °C`;
         const toDeg = START + Math.max(0.001, frac) * ARC;
-        root.querySelector(".value").setAttribute("d", arcPath(START, toDeg));
-        root.querySelector(".stop2").setAttribute("stop-color", color);
+        const value = root.querySelector(".value");
+        value.setAttribute("d", arcPath(START, toDeg));
+        value.setAttribute("stroke", color);
+        value.classList.toggle("glow", Boolean(heating || problem));
+        value.classList.toggle("dim", !heating && !problem);
         const [kx, ky] = polar(toDeg);
-        const knob = root.querySelector(".knob");
-        knob.setAttribute("cx", kx);
-        knob.setAttribute("cy", ky);
-        root.querySelector(".state").textContent = stateTxt;
-        const whole = isNaN(target) ? "–" : Math.trunc(target);
-        const dec = isNaN(target) ? "" : `<small>,${Math.round((target % 1) * 10)}</small>`;
-        targetEl.innerHTML = `${whole}${dec}<sup>°C</sup>`;
-        root.querySelector(".sub").textContent = `Ist ${fmt(a.current)} °C`;
+        ["knob-o", "knob-i"].forEach((c) => {
+          const k = root.querySelector("." + c);
+          k.setAttribute("cx", kx);
+          k.setAttribute("cy", ky);
+        });
+        root.querySelector(".knob-i").setAttribute("fill", color);
+        const stateEl = root.querySelector(".state");
+        stateEl.innerHTML = `<ha-icon icon="${stateIcon}"></ha-icon>${stateTxt}`;
+        stateEl.classList.toggle("heat", Boolean(heating || problem));
+        targetEl.innerHTML = isNaN(target) ? "–" : `${fmt(target)}<sup>°C</sup>`;
+        root.querySelector(".sub").innerHTML =
+          `<span><ha-icon icon="mdi:thermometer-water"></ha-icon>${fmt(a.current)} °C</span>` +
+          `<span><ha-icon icon="mdi:waves-arrow-right"></ha-icon>${fmt(a.flow)} l/min</span>`;
       }
 
       // Obergrenze: Verbrühschutz des Geräts oder eigene Grenze der Karte
@@ -686,9 +756,11 @@
       const limitEl = root.querySelector(".limit");
       const showLimit = lim.max < 60;
       const maxTxt = fmt(lim.max, lim.max % 1 ? 1 : 0);
+      const why = lim.byScald && scald !== null ? "Verbrühschutz" : "Karte";
       limitEl.innerHTML = showLimit
-        ? `<ha-icon icon="mdi:shield-alert-outline"></ha-icon><span>max. ${maxTxt} °C` +
-          (lim.byScald && scald !== null ? " (Verbrühschutz)" : " (Karte)") + "</span>"
+        ? compact
+          ? `<ha-icon icon="mdi:shield-alert-outline"></ha-icon><span>max. ${maxTxt} °C (${why})</span>`
+          : `<span style="display:flex;align-items:center;gap:3px"><ha-icon icon="mdi:shield-alert-outline"></ha-icon>max. ${maxTxt} °C</span><span>${why}</span>`
         : compact ? `${maxTxt} °C` : "";
       // Plus nicht deaktivieren, damit ein Klick den Hinweis aufblinken lässt
       root.querySelector(".plus").classList.toggle("atmax", !isNaN(target) && target >= lim.max - 0.01);
@@ -863,7 +935,7 @@
     window.customCards.push({
       type: "clage-card",
       name: "CLAGE Durchlauferhitzer",
-      description: "Durchlauferhitzer-Karte im Prism-Look: runder Regler oder kompakt (CLAGE WLAN)",
+      description: "Durchlauferhitzer-Karte im Stil der ezaiot-Thermostate: runder Regler oder kompakt (CLAGE WLAN)",
       preview: true,
     });
   }
