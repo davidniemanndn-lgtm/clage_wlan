@@ -90,10 +90,11 @@ dial opens its history. Quick-select buttons above the maximum are shown greyed 
 
 ## Installation
 
-### HACS (custom repository)
+### HACS
 
-1. Add this repository as a custom repository (type: Integration).
-2. Install **CLAGE WLAN DSX (unofficial)** and restart Home Assistant.
+Search for **CLAGE WLAN DSX** in HACS and install it. Until the integration is listed in the HACS default store, add this repository as a custom repository first (HACS → ⋮ → Custom repositories, type *Integration*).
+
+Install **CLAGE WLAN DSX (unofficial)** and restart Home Assistant.
 
 ### Manual
 
@@ -108,8 +109,8 @@ is installed, its heaters can be taken over with one click.
 
 ## Icon
 
-The repository contains no logo: the CLAGE logo is a trademark of CLAGE GmbH.
-Home Assistant shows its default icon. You can add your own icon locally as
+The integration ships its own neutral icon (water drop with WLAN waves). The CLAGE logo is a
+trademark of CLAGE GmbH and is not included. You can replace the icon locally with your own:
 `custom_components/clage_wlan/brand/icon.png` (256×256 px) and `icon@2x.png`
 (512×512 px).
 
