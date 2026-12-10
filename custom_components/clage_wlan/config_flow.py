@@ -7,13 +7,18 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.data_entry_flow import section
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -27,9 +32,13 @@ from .const import (
     CONF_DOOR_ENTITY,
     CONF_HEATER_ID,
     CONF_HOMESERVER_ID,
+    CONF_OUTAGE_ISSUE,
+    CONF_OUTAGE_MINUTES,
     CONF_PRESENCE_ENTITY,
+    DEFAULT_OUTAGE_MINUTES,
     DEFAULT_PASSWORD,
     DOMAIN,
+    SECTION_NOTIFICATIONS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -133,11 +142,14 @@ class ClageWlanConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class ClageOptionsFlow(OptionsFlow):
-    """Optional sensors for the automatic mode (shower door contact, presence)."""
+    """Optional sensors for the automatic mode and the outage notice."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data={k: v for k, v in user_input.items() if v})
+            notifications = user_input.pop(SECTION_NOTIFICATIONS, {})
+            data = {k: v for k, v in user_input.items() if v}  # empty sensor fields are left out
+            data.update(notifications)
+            return self.async_create_entry(data=data)
         options = self.config_entry.options
         sensor = EntitySelector(EntitySelectorConfig(domain="binary_sensor"))
         schema = vol.Schema(
@@ -146,6 +158,24 @@ class ClageOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_PRESENCE_ENTITY, description={"suggested_value": options.get(CONF_PRESENCE_ENTITY)}
                 ): sensor,
+                vol.Required(SECTION_NOTIFICATIONS): section(
+                    vol.Schema(
+                        {
+                            vol.Required(
+                                CONF_OUTAGE_ISSUE, default=bool(options.get(CONF_OUTAGE_ISSUE, True))
+                            ): BooleanSelector(),
+                            vol.Required(
+                                CONF_OUTAGE_MINUTES,
+                                default=options.get(CONF_OUTAGE_MINUTES, DEFAULT_OUTAGE_MINUTES),
+                            ): NumberSelector(
+                                NumberSelectorConfig(
+                                    min=5, max=1440, step=5, mode=NumberSelectorMode.BOX, unit_of_measurement="min"
+                                )
+                            ),
+                        }
+                    ),
+                    {"collapsed": False},
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

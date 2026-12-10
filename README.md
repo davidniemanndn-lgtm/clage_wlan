@@ -53,6 +53,21 @@ expected); settings and totals every 5 minutes.
 *Download diagnostics* on the device page returns the raw answers of the heater
 (the password is redacted).
 
+## Outage notice
+
+If the heater cannot be reached for longer than the delay, a repair issue appears
+under **Settings → Repairs**. It names the heater, the time since when it is
+missing and what to check, and it disappears on its own as soon as the heater
+answers again.
+
+- Two cases: the WLAN module does not answer, or it answers but the heater
+  itself has no radio link.
+- On by default, also for existing entries.
+- Turn it off or change the delay under **Configure → Notifications**
+  (default: 15 minutes).
+- For automations, use the **Connected** binary sensor: it stays available and
+  turns off during an outage.
+
 ## Dashboard card
 
 The card is loaded automatically by the integration, no resource needs to be added.

@@ -189,11 +189,21 @@
       }
     }
   },
+  "issues": {
+    "outage": {
+      "title": "CLAGE-Durchlauferhitzer nicht erreichbar",
+      "description": "{title} ist seit {since} nicht erreichbar. Prüfe den Strom am Durchlauferhitzer, das WLAN und die IP-Adresse. Fehler: {reason}. Die Meldung verschwindet von selbst, sobald das Gerät wieder antwortet. Abschalten oder Wartezeit ändern: Integration → Konfigurieren → Meldungen."
+    },
+    "outage_radio": {
+      "title": "CLAGE-Durchlauferhitzer ohne Funkverbindung",
+      "description": "Das WLAN-Modul von {title} antwortet, aber der Durchlauferhitzer selbst ist seit {since} nicht verbunden. Prüfe den Strom am Gerät und den Abstand zum WLAN-Modul. Die Meldung verschwindet von selbst, sobald das Gerät wieder verbunden ist. Abschalten oder Wartezeit ändern: Integration → Konfigurieren → Meldungen."
+    }
+  },
   "options": {
     "step": {
       "init": {
-        "title": "Automatik Waschbecken/Dusche",
-        "description": "Optional: Sensoren, die eine Dusche früher erkennen. Ohne Sensor entscheidet der Durchfluss.",
+        "title": "Einstellungen",
+        "description": "Optional: Sensoren, die für die Automatik Waschbecken/Dusche eine Dusche früher erkennen. Ohne Sensor entscheidet der Durchfluss.",
         "data": {
           "door_entity": "Kontakt an der Duschtür",
           "presence_entity": "Präsenzmelder in der Dusche"
@@ -201,6 +211,20 @@
         "data_description": {
           "door_entity": "Tür auf: sofort Dusch-Temperatur; Wasser in den nächsten 5 Minuten gilt als Dusche.",
           "presence_entity": "Solange Anwesenheit gemeldet wird: Dusch-Temperatur."
+        },
+        "sections": {
+          "notifications": {
+            "name": "Meldungen",
+            "description": "Was passiert, wenn der Durchlauferhitzer nicht erreichbar ist.",
+            "data": {
+              "outage_issue": "Reparaturmeldung bei Ausfall",
+              "outage_minutes": "Wartezeit bis zur Meldung (Minuten)"
+            },
+            "data_description": {
+              "outage_issue": "Zeigt unter Einstellungen → Reparaturen einen Hinweis, wenn der Durchlauferhitzer länger als die Wartezeit nicht erreichbar ist. Er verschwindet von selbst.",
+              "outage_minutes": "Kurze WLAN-Aussetzer lösen keine Meldung aus."
+            }
+          }
         }
       }
     }

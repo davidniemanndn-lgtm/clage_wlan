@@ -8,7 +8,8 @@ from pathlib import Path
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
@@ -17,6 +18,7 @@ from homeassistant.loader import async_get_integration
 from .api import ClageApi
 from .const import CARD_FILENAME, CONF_DOOR_ENTITY, CONF_HEATER_ID, CONF_PRESENCE_ENTITY, DOMAIN, URL_BASE
 from .coordinator import ClageConfigEntry, ClageCoordinator
+from .outage import OutageWatch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,8 +49,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> boo
         async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_HEATER_ID], entry.data[CONF_PASSWORD]
     )
     coordinator = ClageCoordinator(hass, entry, api)
-    await coordinator.async_config_entry_first_refresh()
+    watch = OutageWatch(hass, entry.entry_id, entry.title, dict(entry.options))
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except ConfigEntryNotReady as err:
+        # HA retries the setup; the notice appears once the delay has passed.
+        watch.report(False, "outage", str(err))
+        raise
     entry.runtime_data = coordinator
+
+    @callback
+    def _report() -> None:
+        if not coordinator.last_update_success:
+            watch.report(False, "outage", str(coordinator.last_exception or ""))
+        elif not coordinator.data.connected:
+            watch.report(False, "outage_radio")
+        else:
+            watch.report(True)
+
+    _report()
+    watch.start()
+    entry.async_on_unload(watch.stop)
+    entry.async_on_unload(coordinator.async_add_listener(_report))
     unsub = coordinator.auto.async_setup_sensors(
         hass, entry.options.get(CONF_DOOR_ENTITY), entry.options.get(CONF_PRESENCE_ENTITY)
     )
@@ -66,3 +88,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: ClageConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> None:
+    """Remove the outage notice together with the entry."""
+    OutageWatch(hass, entry.entry_id, entry.title, {}).clear()

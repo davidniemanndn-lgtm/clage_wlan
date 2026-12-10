@@ -189,11 +189,21 @@
       }
     }
   },
+  "issues": {
+    "outage": {
+      "title": "CLAGE water heater not reachable",
+      "description": "{title} has not been reachable since {since}. Check the power supply of the heater, the WLAN and the IP address. Error: {reason}. This notice disappears on its own as soon as the heater answers again. To turn it off or change the delay: integration → Configure → Notifications."
+    },
+    "outage_radio": {
+      "title": "CLAGE water heater has no radio link",
+      "description": "The WLAN module of {title} answers, but the heater itself has not been connected since {since}. Check the power supply of the heater and the distance to the WLAN module. This notice disappears on its own as soon as the heater is connected again. To turn it off or change the delay: integration → Configure → Notifications."
+    }
+  },
   "options": {
     "step": {
       "init": {
-        "title": "Automatic wash basin/shower",
-        "description": "Optional: sensors that detect a shower earlier. Without a sensor the flow decides.",
+        "title": "Settings",
+        "description": "Optional: sensors that detect a shower earlier for the automatic wash basin/shower. Without a sensor the flow decides.",
         "data": {
           "door_entity": "Shower door contact",
           "presence_entity": "Presence sensor in the shower"
@@ -201,6 +211,20 @@
         "data_description": {
           "door_entity": "Door opened: shower temperature at once; water within the next 5 minutes counts as a shower.",
           "presence_entity": "While presence is reported: shower temperature."
+        },
+        "sections": {
+          "notifications": {
+            "name": "Notifications",
+            "description": "What happens when the heater cannot be reached.",
+            "data": {
+              "outage_issue": "Repair issue on outage",
+              "outage_minutes": "Delay before the notice (minutes)"
+            },
+            "data_description": {
+              "outage_issue": "Shows a notice under Settings → Repairs when the heater cannot be reached for longer than the delay. It disappears on its own.",
+              "outage_minutes": "Short dropouts of the WLAN do not trigger a notice."
+            }
+          }
         }
       }
     }

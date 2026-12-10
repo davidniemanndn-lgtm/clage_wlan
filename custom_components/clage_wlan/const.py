@@ -41,6 +41,11 @@ AUTO_DOOR_EXIT_IGNORE: Final = 120.0  # s after a shower the door is ignored (le
 # options: optional sensors for the automatic mode
 CONF_DOOR_ENTITY: Final = "door_entity"
 CONF_PRESENCE_ENTITY: Final = "presence_entity"
+# options: outage notice (repair issue), on by default; see the shared outage standard
+CONF_OUTAGE_ISSUE: Final = "outage_issue"
+CONF_OUTAGE_MINUTES: Final = "outage_minutes"
+DEFAULT_OUTAGE_MINUTES: Final = 15
+SECTION_NOTIFICATIONS: Final = "notifications"
 
 URL_BASE: Final = "/clage_wlan_static"
 CARD_FILENAME: Final = "clage-card.js"
