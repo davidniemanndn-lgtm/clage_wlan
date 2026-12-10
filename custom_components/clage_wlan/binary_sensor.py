@@ -40,12 +40,17 @@ class ClageConnected(ClageEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
+    @property
+    def available(self) -> bool:
+        """Stays available, so automations see "off" instead of "unavailable" during an outage."""
+        return self.coordinator.data is not None
+
     def __init__(self, coordinator: ClageCoordinator) -> None:
         super().__init__(coordinator, "connected")
 
     @property
     def is_on(self) -> bool:
-        return self.coordinator.data.connected
+        return self.coordinator.last_update_success and self.coordinator.data.connected
 
 
 class ClageProblem(ClageEntity, BinarySensorEntity):
