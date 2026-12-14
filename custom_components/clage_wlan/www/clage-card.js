@@ -211,11 +211,11 @@
     .unit { font-size:15px; margin:6px 0 0 3px; opacity:.85; }
     .line { display:flex; align-items:center; gap:4px; font-size:13px; color: var(--pz-muted); line-height:1.35; }
     .line ha-icon { --mdc-icon-size:15px; }
-    /* heizt: Thermometer pulsiert in der Ringfarbe */
-    .line.cur.heating, .line.cur.heating span { color: var(--tone); }
-    .line.cur.heating ha-icon { animation: clg-pulse 1.4s ease-in-out infinite; }
-    @keyframes clg-pulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(1.25); } }
-    @media (prefers-reduced-motion: reduce) { .line.cur.heating ha-icon { animation:none; } }
+    /* heizt: Soll-Temperatur pulsiert in der Ringfarbe */
+    .target.heating, .big.heating { color: var(--tone); animation: clg-pulse 1.6s ease-in-out infinite; }
+    .big.heating small { color: inherit; }
+    @keyframes clg-pulse { 0%, 100% { opacity:1; text-shadow: 0 0 14px color-mix(in srgb, var(--tone) 70%, transparent); } 50% { opacity:.45; text-shadow:none; } }
+    @media (prefers-reduced-motion: reduce) { .target.heating, .big.heating { animation:none; } }
     .line span { color: var(--pz-text); }
     .step { position:absolute; bottom:1%; width:44px; height:44px; border-radius:50%; display:grid; place-items:center;
       color: var(--pz-text); background: var(--pz-surface); box-shadow: var(--pz-raised); transition: box-shadow .15s, transform .1s; }
@@ -797,6 +797,7 @@
         root.querySelector(".subtitle").textContent =
           `${stateTxt} · Ist ${fmt(a.current)} °C` + (heating ? ` · ${fmt(a.flow)} l/min` : "");
         root.querySelector(".big").innerHTML = isNaN(target) ? "–" : `${fmt(target)}<small>°C</small>`;
+        root.querySelector(".big").classList.toggle("heating", heating && !problem);
         root.querySelector(".minlbl").textContent = `${fmt(lim.min, 0)} °C`;
         // Verlauf über die ganze Skala, die Füllung zeigt davon den Teil bis zum Soll-Wert
         const span = lim.max - lim.min || 1;
@@ -820,7 +821,7 @@
         root.querySelector(".num").textContent = isNaN(target) ? "–" : fmt(target);
         root.querySelector(".unit").textContent = isNaN(target) ? "" : "°C";
         root.querySelector(".cur span").textContent = `${fmt(a.current)} °C`;
-        root.querySelector(".cur").classList.toggle("heating", heating && !problem);
+        root.querySelector(".target").classList.toggle("heating", heating && !problem);
         root.querySelector(".flow span").textContent = `${fmt(a.flow)} l/min`;
       }
 
