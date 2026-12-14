@@ -95,7 +95,7 @@
         "state": {
           "idle": "mdi:water-off",
           "detecting": "mdi:water-sync",
-          "sink": "mdi:hand-wash",
+          "sink": "mdi:faucet",
           "shower": "mdi:shower-head",
           "ready": "mdi:shower",
           "hold": "mdi:timer-sand"

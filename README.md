@@ -86,6 +86,8 @@ show_presets: true      # quick-select buttons
 kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)
 info: [power, energy_today, water_today, cost_today]   # values below the dial (in this order)
 show_auto: true         # automatic mode: switch, shower threshold, return delay, last detection
+                        # while water runs the dial shows a faucet (wash basin) or
+                        # shower head + bathtub (shower/bath) from the automatic detection
 toggle_style: chips     # values / automatic open via buttons below the quick-select (chips)
                         # or via icons in the header (header)
 open_info: false        # values open at first

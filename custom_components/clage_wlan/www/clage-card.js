@@ -98,6 +98,16 @@
     shower: "Duschen/Baden",
     hold: "Duschen/Baden",
   };
+  // Was gerade gezapft wird (Automatik-Erkennung): Symbole und Kurztext im Regler
+  const BATH = ["mdi:shower-head", "mdi:bathtub-outline"];
+  const USAGE = {
+    detecting: { icons: ["mdi:water-sync"], text: "Erkennt …" },
+    sink: { icons: ["mdi:faucet"], text: "Waschbecken" },
+    shower: { icons: BATH, text: "Duschen/Baden" },
+    hold: { icons: BATH, text: "Dusche/Bad" },
+    ready: { icons: BATH, text: "Gleich Dusche/Bad" },
+  };
+  const hhmm = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
   // höchste erlaubte Temperatur: Verbrühschutz bzw. max_temp des Geräts
   const deviceMax = (st) => {
@@ -186,6 +196,9 @@
     .status { display:flex; align-items:center; gap:3px; font-size:13px; opacity:.88; white-space:nowrap; }
     .status ha-icon { --mdc-icon-size:14px; }
     .status.heat { color: var(--tone); opacity:1; }
+    .status .ic { display:flex; gap:4px; }
+    .status.usage { flex-direction:column; gap:1px; font-weight:600; }
+    .status.usage ha-icon { --mdc-icon-size:24px; }
     .target { display:flex; align-items:flex-start; line-height:1; margin:2px 0 4px; }
     .num { font-size: clamp(40px, 14vw, 56px); font-weight:400; letter-spacing:-0.5px; font-variant-numeric: tabular-nums; }
     .unit { font-size:15px; margin:6px 0 0 3px; opacity:.85; }
@@ -751,8 +764,17 @@
       const problem = Boolean(a.error && a.error !== "ok");
       const tone = problem ? C_ERR : tempColor(target);
       root.querySelector("ha-card").style.setProperty("--tone", tone);
-      root.querySelector(".pz-icon").classList.toggle("on", heating || problem);
-      const stateTxt = problem ? "Störung" : heating ? "Heizt" : "Bereit";
+      // Nutzung aus der Automatik-Erkennung: Waschbecken oder Duschen/Baden
+      const detId = findSensor(this._hass, this._config.entity, "auto_state");
+      const det = detId ? this._hass.states[detId] : null;
+      const usage = !problem && det ? USAGE[det.state] : null;
+      let usageTxt = usage ? usage.text : null;
+      if (usage && det.state === "hold" && det.attributes.return_at) usageTxt += ` bis ${hhmm(det.attributes.return_at)}`;
+      const headIcon = usage && det.state !== "detecting" ? usage.icons[0] : "mdi:water-boiler";
+      const hi = root.querySelector(".pz-icon ha-icon");
+      if (hi.getAttribute("icon") !== headIcon) hi.setAttribute("icon", headIcon);
+      root.querySelector(".pz-icon").classList.toggle("on", heating || problem || Boolean(usage));
+      const stateTxt = problem ? "Störung" : usageTxt || (heating ? "Heizt" : "Bereit");
       const frac = isNaN(target) ? 0 : Math.max(0, Math.min(1, (target - lim.min) / (lim.max - lim.min || 1)));
 
       if (compact) {
@@ -774,9 +796,11 @@
         const [hx, hy] = point(frac);
         root.querySelector(".handle").setAttribute("transform", `translate(${hx} ${hy})`);
         const status = root.querySelector(".status");
-        const icon = problem ? "mdi:alert-circle-outline" : heating ? "mdi:fire" : "mdi:sleep";
-        status.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span>${stateTxt}</span>`;
-        status.classList.toggle("heat", heating || problem);
+        const icons = problem ? ["mdi:alert-circle-outline"] : usage ? usage.icons : [heating ? "mdi:fire" : "mdi:sleep"];
+        const html = `<span class="ic">${icons.map((i) => `<ha-icon icon="${i}"></ha-icon>`).join("")}</span><span>${stateTxt}</span>`;
+        if (status.innerHTML !== html) status.innerHTML = html;
+        status.classList.toggle("heat", heating || problem || Boolean(usage));
+        status.classList.toggle("usage", Boolean(usage));
         root.querySelector(".num").textContent = isNaN(target) ? "–" : fmt(target);
         root.querySelector(".unit").textContent = isNaN(target) ? "" : "°C";
         root.querySelector(".cur span").textContent = `${fmt(a.current)} °C`;
