@@ -8,6 +8,7 @@
  *   name: Dusche                 (optional)
  *   layout: dial                 dial = runder Regler, compact = Schieberegler
  *   theme: auto                  auto = wie HA, light = hell, dark = dunkel
+ *   return_display: countdown    Rückschaltung als Countdown (countdown) oder Uhrzeit (time)
  *   max_temp: 42                 (optional, höchstens Verbrühschutz des Geräts)
  *   show_presets: true           Kurzwahl-Tasten anzeigen
  *   kurzwahl_1..kurzwahl_3: 38   (optional, Standard 35 / 40 / 45 °C)
@@ -108,6 +109,12 @@
     ready: { icons: BATH, text: "Gleich Dusche/Bad" },
   };
   const hhmm = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  // Rückschaltung: als Countdown ("noch 1:45") oder als Uhrzeit ("bis 18:42")
+  const retTxt = (iso, mode) => {
+    if (mode === "time") return `bis ${hhmm(iso)}`;
+    const s = Math.max(0, Math.round((new Date(iso) - Date.now()) / 1000));
+    return `noch ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
 
   // höchste erlaubte Temperatur: Verbrühschutz bzw. max_temp des Geräts
   const deviceMax = (st) => {
@@ -204,6 +211,11 @@
     .unit { font-size:15px; margin:6px 0 0 3px; opacity:.85; }
     .line { display:flex; align-items:center; gap:4px; font-size:13px; color: var(--pz-muted); line-height:1.35; }
     .line ha-icon { --mdc-icon-size:15px; }
+    /* heizt: Thermometer pulsiert in der Ringfarbe */
+    .line.cur.heating, .line.cur.heating span { color: var(--tone); }
+    .line.cur.heating ha-icon { animation: clg-pulse 1.4s ease-in-out infinite; }
+    @keyframes clg-pulse { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(1.25); } }
+    @media (prefers-reduced-motion: reduce) { .line.cur.heating ha-icon { animation:none; } }
     .line span { color: var(--pz-text); }
     .step { position:absolute; bottom:1%; width:44px; height:44px; border-radius:50%; display:grid; place-items:center;
       color: var(--pz-text); background: var(--pz-surface); box-shadow: var(--pz-raised); transition: box-shadow .15s, transform .1s; }
@@ -321,7 +333,7 @@
       this._refreshToday();
     }
 
-    disconnectedCallback() { clearTimeout(this._timer); }
+    disconnectedCallback() { clearTimeout(this._timer); clearInterval(this._tick); this._tick = null; }
 
     _infoKeys() {
       if (Array.isArray(this._config.info)) return this._config.info.filter((k) => INFO_ITEMS[k]);
@@ -715,8 +727,7 @@
       let stateText = on ? (detState && AUTO_STATE_TEXT[detState.state]) || "ein" : "aus";
       const ret = detState && detState.attributes.return_at;
       if (on && detState.state === "hold" && ret) {
-        const t = new Date(ret);
-        stateText += ` · zurück ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`;
+        stateText += ` · ${retTxt(ret, this._config.return_display)}`;
       }
       root.querySelector(".auto-state").textContent = stateText;
       const thrState = this._hass.states[num_];
@@ -769,7 +780,12 @@
       const det = detId ? this._hass.states[detId] : null;
       const usage = !problem && det ? USAGE[det.state] : null;
       let usageTxt = usage ? usage.text : null;
-      if (usage && det.state === "hold" && det.attributes.return_at) usageTxt += ` bis ${hhmm(det.attributes.return_at)}`;
+      const holding = Boolean(usage && det.state === "hold" && det.attributes.return_at);
+      if (holding) usageTxt += ` ${retTxt(det.attributes.return_at, this._config.return_display)}`;
+      // Countdown: jede Sekunde neu zeichnen, solange die Rückschaltzeit läuft
+      const ticking = holding && this._config.return_display !== "time";
+      if (ticking && !this._tick) this._tick = setInterval(() => this._update(), 1000);
+      if (!ticking && this._tick) { clearInterval(this._tick); this._tick = null; }
       const headIcon = usage && det.state !== "detecting" ? usage.icons[0] : "mdi:water-boiler";
       const hi = root.querySelector(".pz-icon ha-icon");
       if (hi.getAttribute("icon") !== headIcon) hi.setAttribute("icon", headIcon);
@@ -804,6 +820,7 @@
         root.querySelector(".num").textContent = isNaN(target) ? "–" : fmt(target);
         root.querySelector(".unit").textContent = isNaN(target) ? "" : "°C";
         root.querySelector(".cur span").textContent = `${fmt(a.current)} °C`;
+        root.querySelector(".cur").classList.toggle("heating", heating && !problem);
         root.querySelector(".flow span").textContent = `${fmt(a.flow)} l/min`;
       }
 
@@ -871,6 +888,7 @@
     toggle_style: "Werte und Automatik aufklappen über",
     open_info: "Werte anfangs offen",
     open_auto: "Automatik anfangs offen",
+    return_display: "Rückschaltung anzeigen als",
   };
 
   const buildSchema = (hass, config) => {
@@ -913,6 +931,13 @@
         },
       },
       { name: "show_auto", selector: { boolean: {} } },
+      {
+        name: "return_display",
+        selector: select([
+          { value: "countdown", label: "Countdown (noch 1:45)" },
+          { value: "time", label: "Uhrzeit (bis 18:42)" },
+        ]),
+      },
       {
         name: "toggle_style",
         selector: select([
