@@ -136,19 +136,23 @@
           "idle": "Ruhe",
           "detecting": "Erkennt …",
           "sink": "Waschbecken",
-          "shower": "Dusche",
-          "ready": "Dusche erwartet"
+          "shower": "Duschen/Baden",
+          "hold": "Duschen/Baden – Rückschaltung wartet",
+          "ready": "Duschen/Baden erwartet"
         },
         "state_attributes": {
           "last_draw_off": {
             "name": "Letzte Zapfung",
             "state": {
               "sink": "Waschbecken",
-              "shower": "Dusche"
+              "shower": "Duschen/Baden"
             }
           },
           "last_max_flow": {
             "name": "Höchster Durchfluss letzte Zapfung"
+          },
+          "return_at": {
+            "name": "Rückschaltung um"
           }
         }
       }
@@ -186,6 +190,9 @@
       },
       "auto_threshold": {
         "name": "Automatik: Dusch-Schwelle"
+      },
+      "auto_hold": {
+        "name": "Automatik: Rückschaltzeit nach Duschen/Baden"
       }
     }
   },

@@ -3,7 +3,9 @@
 Between draw-offs the heater rests at the low temperature, so washing hands is
 right at once. When water runs, the flow is judged after a short delay: above the
 threshold it is a shower and the high temperature is set. When the draw-off has
-ended, the heater goes back to the low temperature.
+ended, the heater goes back to the low temperature - after a shower only when no
+water has run for the return delay, so turning the shower head off and on again
+keeps the shower temperature without a new detection.
 
 Two optional sensors (chosen in the options) make the shower detection earlier:
 
@@ -20,6 +22,7 @@ be used to find a good threshold before switching it on.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime, timedelta
 import logging
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -27,6 +30,7 @@ from typing import TYPE_CHECKING
 from homeassistant.const import STATE_ON
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util import dt as dt_util
 
 from .api import ClageError
 from .const import (
@@ -34,6 +38,7 @@ from .const import (
     AUTO_DOOR_ARM_TIME,
     AUTO_DOOR_EXIT_IGNORE,
     AUTO_END_DELAY,
+    DEFAULT_AUTO_HOLD,
     DEFAULT_AUTO_TEMP_HIGH,
     DEFAULT_AUTO_TEMP_LOW,
     DEFAULT_AUTO_THRESHOLD,
@@ -53,7 +58,8 @@ STATE_READY = "ready"  # door opened / presence: shower temperature set, no wate
 STATE_DETECTING = "detecting"
 STATE_SINK = "sink"
 STATE_SHOWER = "shower"
-STATES = [STATE_IDLE, STATE_READY, STATE_DETECTING, STATE_SINK, STATE_SHOWER]
+STATE_HOLD = "hold"  # shower over, shower temperature kept for the return delay
+STATES = [STATE_IDLE, STATE_READY, STATE_DETECTING, STATE_SINK, STATE_SHOWER, STATE_HOLD]
 
 
 class AutoController:
@@ -65,6 +71,8 @@ class AutoController:
         self.temp_low = DEFAULT_AUTO_TEMP_LOW
         self.temp_high = DEFAULT_AUTO_TEMP_HIGH
         self.threshold = DEFAULT_AUTO_THRESHOLD
+        self.hold = DEFAULT_AUTO_HOLD  # min the shower temperature is kept after a shower
+        self.return_at: datetime | None = None  # when the hold ends (UTC)
         self.state = STATE_IDLE
         self.last_max_flow: float | None = None  # highest flow of the last draw-off
         self.last_kind: str | None = None  # sink / shower of the last draw-off
@@ -75,6 +83,7 @@ class AutoController:
         self._max_flow = 0.0
         self._armed_until = 0.0  # door opened: shower expected until then
         self._shower_end = -1e9  # end of the last shower (to ignore leaving)
+        self._hold_until = 0.0
 
     # ------------------------------------------------------------ sensors
     def async_setup_sensors(
@@ -148,7 +157,19 @@ class AutoController:
             self._last_flow = now
         shower_expected = self.presence or self._armed(now)
 
-        if self.state in (STATE_IDLE, STATE_READY):
+        if self.state == STATE_HOLD:
+            if flowing:
+                # water again within the return delay: still showering
+                self.state = STATE_SHOWER
+                self._started = now
+                self._max_flow = flow
+                self.return_at = None
+                await self._set(data, self.temp_high)
+            elif now >= self._hold_until:
+                self.state = STATE_IDLE
+                self.return_at = None
+                await self.async_rest(data)
+        elif self.state in (STATE_IDLE, STATE_READY):
             if flowing:
                 self._started = now
                 self._max_flow = flow
@@ -176,13 +197,22 @@ class AutoController:
             if not flowing and now - self._last_flow >= AUTO_END_DELAY:
                 self.last_max_flow = round(self._max_flow, 1)
                 self.last_kind = STATE_SHOWER if self.state == STATE_SHOWER else STATE_SINK
+                hold = self.hold * 60
                 if self.state == STATE_SHOWER:
                     self._shower_end = now
-                self.state = STATE_IDLE
-                await self.async_rest(data)
+                if self.state == STATE_SHOWER and now - self._last_flow < hold:
+                    # keep the shower temperature for a while: water again = shower
+                    self.state = STATE_HOLD
+                    self._hold_until = self._last_flow + hold
+                    self.return_at = dt_util.utcnow() + timedelta(
+                        seconds=self._hold_until - now
+                    )
+                else:
+                    self.state = STATE_IDLE
+                    await self.async_rest(data)
 
         # poll every second while a draw-off is going on or expected
-        busy = self.state != STATE_IDLE
+        busy = self.state not in (STATE_IDLE, STATE_HOLD)
         self._coordinator.update_interval = FAST_INTERVAL if busy else STATUS_INTERVAL
 
     async def async_rest(self, data: ClageData) -> None:

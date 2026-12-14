@@ -197,4 +197,8 @@ class ClageAutoStateSensor(ClageEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         auto = self.coordinator.auto
-        return {"last_draw_off": auto.last_kind, "last_max_flow": auto.last_max_flow}
+        return {
+            "last_draw_off": auto.last_kind,
+            "last_max_flow": auto.last_max_flow,
+            "return_at": auto.return_at.isoformat() if auto.return_at else None,
+        }

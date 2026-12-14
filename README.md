@@ -33,7 +33,10 @@ Optional, per heater (switch *Automatic wash basin/shower*, off by default):
 * When water runs, the flow is judged after 2 seconds. Above the **shower threshold**
   (default 6 l/min) the **shower temperature** (default 40 °C) is set.
 * 15 seconds after the water stops the heater goes back to the wash basin temperature.
-* Temperatures and threshold are sliders on the device page; they survive restarts.
+  After a shower or bath it waits for the **return delay** (default 2 min, 0–15 min):
+  turning the shower head off and on again within that time keeps the shower
+  temperature without a new detection.
+* Temperatures, threshold and return delay are sliders on the device page; they survive restarts.
   The sensor *Automatic detection* shows the result and, as attributes, the kind and
   the highest flow of the last draw-off – handy for choosing the threshold.
 
@@ -82,7 +85,7 @@ max_temp: 42            # optional, at most the scald protection of the device
 show_presets: true      # quick-select buttons
 kurzwahl_1: 38          # optional, quick-select temperatures 1-3 (default 35 / 40 / 45 °C)
 info: [power, energy_today, water_today, cost_today]   # values below the dial (in this order)
-show_auto: true         # automatic mode: switch, shower threshold slider, last detection
+show_auto: true         # automatic mode: switch, shower threshold, return delay, last detection
 toggle_style: chips     # values / automatic open via buttons below the quick-select (chips)
                         # or via icons in the header (header)
 open_info: false        # values open at first

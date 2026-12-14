@@ -12,10 +12,10 @@
  *   show_presets: true           Kurzwahl-Tasten anzeigen
  *   kurzwahl_1..kurzwahl_3: 38   (optional, Standard 35 / 40 / 45 °C)
  *   info: [power, energy_today, water_today]   Werte unter dem Regler
- *   show_auto: true              Automatik Waschbecken/Dusche mit Schwellen-Regler
+ *   show_auto: true              Automatik Waschbecken/Duschen/Baden mit Schwelle und Rückschaltzeit
  */
 (() => {
-  const VERSION = "2026.12.10";
+  const VERSION = "2026.12.13";
   const R = 120, C = 2 * Math.PI * R, ARC_LEN = 0.75 * C; // Ring wie die ezaiot-Karte (viewBox 300×300)
   const LONG_PRESS_MS = 500;
   const C_ERR = "#ef4444";
@@ -88,12 +88,15 @@
     }
     return null;
   };
+  // Rückschaltzeit in Minuten: 0 = sofort
+  const fmtHold = (v) => (Number(v) > 0 ? `${String(Number(v)).replace(".", ",")} min` : "sofort");
   const AUTO_STATE_TEXT = {
     idle: "bereit",
-    ready: "Dusche erwartet",
+    ready: "Duschen/Baden erwartet",
     detecting: "erkennt …",
     sink: "Waschbecken",
-    shower: "Dusche",
+    shower: "Duschen/Baden",
+    hold: "Duschen/Baden",
   };
 
   // höchste erlaubte Temperatur: Verbrühschutz bzw. max_temp des Geräts
@@ -384,9 +387,14 @@
                 <button class="toggle auto-switch" title="Automatik ein/aus"></button>
               </div>
               <div class="auto-thr-row">
-                <span>Dusche ab</span>
+                <span>Dusche/Bad ab</span>
                 <ha-slider class="auto-thr" min="1" max="15" step="0.5" labeled></ha-slider>
                 <span class="auto-thr-val"></span>
+              </div>
+              <div class="auto-thr-row auto-hold-row" title="So lange bleibt nach dem Duschen/Baden die warme Temperatur, bevor zurückgeschaltet wird">
+                <span>Zurück nach</span>
+                <ha-slider class="auto-hold" min="0" max="15" step="0.5" labeled></ha-slider>
+                <span class="auto-thr-val auto-hold-val"></span>
               </div>
               <div class="auto-hint"></div>
             </div>
@@ -411,6 +419,14 @@
       });
       thr.addEventListener("change", (ev) => {
         const eid = findSensor(this._hass, this._config.entity, "auto_threshold", "number");
+        if (eid) this._hass.callService("number", "set_value", { entity_id: eid, value: Number(ev.target.value) });
+      });
+      const hold = root.querySelector(".auto-hold");
+      hold.addEventListener("input", (ev) => {
+        root.querySelector(".auto-hold-val").textContent = fmtHold(ev.target.value);
+      });
+      hold.addEventListener("change", (ev) => {
+        const eid = findSensor(this._hass, this._config.entity, "auto_hold", "number");
         if (eid) this._hass.callService("number", "set_value", { entity_id: eid, value: Number(ev.target.value) });
       });
       if (compact) this._bindSlider(); else this._bindDial();
@@ -683,14 +699,27 @@
       if (!show) return;
       root.querySelector(".auto-switch").classList.toggle("on", on);
       const detState = det ? this._hass.states[det] : null;
-      root.querySelector(".auto-state").textContent = on
-        ? (detState && AUTO_STATE_TEXT[detState.state]) || "ein"
-        : "aus";
+      let stateText = on ? (detState && AUTO_STATE_TEXT[detState.state]) || "ein" : "aus";
+      const ret = detState && detState.attributes.return_at;
+      if (on && detState.state === "hold" && ret) {
+        const t = new Date(ret);
+        stateText += ` · zurück ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`;
+      }
+      root.querySelector(".auto-state").textContent = stateText;
       const thrState = this._hass.states[num_];
       const slider = root.querySelector(".auto-thr");
-      if (thrState && !slider.matches(":active") && document.activeElement !== this) {
+      const idle = document.activeElement !== this;
+      if (thrState && !slider.matches(":active") && idle) {
         slider.value = Number(thrState.state);
         root.querySelector(".auto-thr-val").textContent = `${fmt(thrState.state)} l/min`;
+      }
+      const holdId = findSensor(this._hass, this._config.entity, "auto_hold", "number");
+      const holdState = holdId ? this._hass.states[holdId] : null;
+      root.querySelector(".auto-hold-row").style.display = holdState ? "" : "none";
+      const holdSlider = root.querySelector(".auto-hold");
+      if (holdState && !holdSlider.matches(":active") && idle) {
+        holdSlider.value = Number(holdState.state);
+        root.querySelector(".auto-hold-val").textContent = fmtHold(holdState.state);
       }
       const attrs = detState ? detState.attributes : {};
       root.querySelector(".auto-hint").textContent = attrs.last_draw_off
@@ -814,7 +843,7 @@
     kurzwahl_2: "Kurzwahl 2",
     kurzwahl_3: "Kurzwahl 3",
     info: "Werte unter dem Regler (Reihenfolge per Ziehen; lange drücken öffnet den Verlauf)",
-    show_auto: "Automatik Waschbecken/Dusche anzeigen (Schalter und Dusch-Schwelle)",
+    show_auto: "Automatik Waschbecken/Duschen/Baden anzeigen (Schalter, Schwelle, Rückschaltzeit)",
     toggle_style: "Werte und Automatik aufklappen über",
     open_info: "Werte anfangs offen",
     open_auto: "Automatik anfangs offen",

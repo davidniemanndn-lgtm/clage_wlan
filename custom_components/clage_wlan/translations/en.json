@@ -136,19 +136,23 @@
           "idle": "Idle",
           "detecting": "Detecting …",
           "sink": "Wash basin",
-          "shower": "Shower",
-          "ready": "Shower expected"
+          "shower": "Shower/bath",
+          "hold": "Shower/bath - waiting to switch back",
+          "ready": "Shower/bath expected"
         },
         "state_attributes": {
           "last_draw_off": {
             "name": "Last draw-off",
             "state": {
               "sink": "Wash basin",
-              "shower": "Shower"
+              "shower": "Shower/bath"
             }
           },
           "last_max_flow": {
             "name": "Highest flow of last draw-off"
+          },
+          "return_at": {
+            "name": "Switches back at"
           }
         }
       }
@@ -186,6 +190,9 @@
       },
       "auto_threshold": {
         "name": "Automatic: shower threshold"
+      },
+      "auto_hold": {
+        "name": "Automatic: return delay after shower/bath"
       }
     }
   },

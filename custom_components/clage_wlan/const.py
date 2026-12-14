@@ -33,9 +33,11 @@ ERRORS: Final = {0: "ok"}
 FAST_INTERVAL: Final = timedelta(seconds=1)
 AUTO_DETECT_DELAY: Final = 2.0  # s after the start of a draw-off before the flow is judged
 AUTO_END_DELAY: Final = 15.0  # s without flow before a draw-off counts as finished
+AUTO_HOLD_MAX: Final = 15.0  # min, upper limit of the return delay after a shower
 DEFAULT_AUTO_TEMP_LOW: Final = 35.0
 DEFAULT_AUTO_TEMP_HIGH: Final = 40.0
 DEFAULT_AUTO_THRESHOLD: Final = 6.0  # l/min
+DEFAULT_AUTO_HOLD: Final = 2.0  # min the shower temperature is kept after a shower
 AUTO_DOOR_ARM_TIME: Final = 300.0  # s after opening the shower door a draw-off counts as shower
 AUTO_DOOR_EXIT_IGNORE: Final = 120.0  # s after a shower the door is ignored (leaving)
 # options: optional sensors for the automatic mode

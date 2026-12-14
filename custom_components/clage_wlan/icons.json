@@ -97,7 +97,8 @@
           "detecting": "mdi:water-sync",
           "sink": "mdi:hand-wash",
           "shower": "mdi:shower-head",
-          "ready": "mdi:shower"
+          "ready": "mdi:shower",
+          "hold": "mdi:timer-sand"
         }
       }
     },
@@ -134,6 +135,9 @@
       },
       "auto_threshold": {
         "default": "mdi:waves-arrow-right"
+      },
+      "auto_hold": {
+        "default": "mdi:timer-sand"
       }
     }
   }

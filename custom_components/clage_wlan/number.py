@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from homeassistant.components.number import NumberMode, RestoreNumber
-from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfVolumeFlowRate
+from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime, UnitOfVolumeFlowRate
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import MAX_TEMP, MIN_TEMP
+from .const import AUTO_HOLD_MAX, MAX_TEMP, MIN_TEMP
 from .coordinator import ClageConfigEntry, ClageCoordinator
 from .entity import ClageEntity
 
@@ -16,6 +16,7 @@ _NUMBERS = (
     ("auto_temp_low", "temp_low", MIN_TEMP, MAX_TEMP, 0.5, UnitOfTemperature.CELSIUS),
     ("auto_temp_high", "temp_high", MIN_TEMP, MAX_TEMP, 0.5, UnitOfTemperature.CELSIUS),
     ("auto_threshold", "threshold", 1.0, 15.0, 0.5, UnitOfVolumeFlowRate.LITERS_PER_MINUTE),
+    ("auto_hold", "hold", 0.0, AUTO_HOLD_MAX, 0.5, UnitOfTime.MINUTES),
 )
 
 
