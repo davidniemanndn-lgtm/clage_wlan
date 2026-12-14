@@ -16,7 +16,7 @@
  *   show_auto: true              Automatik Waschbecken/Duschen/Baden mit Schwelle und Rückschaltzeit
  */
 (() => {
-  const VERSION = "2026.12.13";
+  const VERSION = "2026.12.14";
   const R = 120, C = 2 * Math.PI * R, ARC_LEN = 0.75 * C; // Ring wie die ezaiot-Karte (viewBox 300×300)
   const LONG_PRESS_MS = 500;
   const C_ERR = "#ef4444";
@@ -211,10 +211,10 @@
     .unit { font-size:15px; margin:6px 0 0 3px; opacity:.85; }
     .line { display:flex; align-items:center; gap:4px; font-size:13px; color: var(--pz-muted); line-height:1.35; }
     .line ha-icon { --mdc-icon-size:15px; }
-    /* heizt: Soll-Temperatur pulsiert in der Ringfarbe */
-    .target.heating, .big.heating { color: var(--tone); animation: clg-pulse 1.6s ease-in-out infinite; }
+    /* heizt: Soll-Temperatur pulsiert rot */
+    .target.heating, .big.heating { color: #ff3b30; animation: clg-pulse 1.6s ease-in-out infinite; }
     .big.heating small { color: inherit; }
-    @keyframes clg-pulse { 0%, 100% { opacity:1; text-shadow: 0 0 14px color-mix(in srgb, var(--tone) 70%, transparent); } 50% { opacity:.45; text-shadow:none; } }
+    @keyframes clg-pulse { 0%, 100% { opacity:1; text-shadow: 0 0 14px rgba(255,59,48,.7); } 50% { opacity:.45; text-shadow:none; } }
     @media (prefers-reduced-motion: reduce) { .target.heating, .big.heating { animation:none; } }
     .line span { color: var(--pz-text); }
     .step { position:absolute; bottom:1%; width:44px; height:44px; border-radius:50%; display:grid; place-items:center;
