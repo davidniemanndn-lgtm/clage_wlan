@@ -16,7 +16,7 @@
  *   show_auto: true              Automatik Waschbecken/Duschen/Baden mit Schwelle und Rückschaltzeit
  */
 (() => {
-  const VERSION = "2026.12.14";
+  const VERSION = "2026.12.15";
   const R = 120, C = 2 * Math.PI * R, ARC_LEN = 0.75 * C; // Ring wie die ezaiot-Karte (viewBox 300×300)
   const LONG_PRESS_MS = 500;
   const C_ERR = "#ef4444";
