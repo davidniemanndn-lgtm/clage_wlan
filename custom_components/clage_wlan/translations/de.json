@@ -26,15 +26,29 @@
           "homeserver_id": "Geräte-ID / MAC (optional)",
           "password": "Passwort"
         }
+      },
+      "reauth_cert": {
+        "title": "Zertifikat von {name} hat sich geändert",
+        "description": "Der Durchlauferhitzer zeigt ein anderes Zertifikat als bei der Einrichtung. Das ist normal, wenn das WLAN-Modul getauscht oder zurückgesetzt wurde oder ein Firmware-Update kam. War nichts davon, antwortet unter dieser Adresse vielleicht ein anderes Gerät - dann abbrechen und prüfen.\n\nGespeichert: {old}\nNeu: {new}\n\nMit „OK“ vertraust du dem neuen Zertifikat. Erst dann wird das Passwort wieder gesendet.",
+        "data": {}
+      },
+      "reauth_confirm": {
+        "title": "Passwort für {name}",
+        "description": "Der Durchlauferhitzer hat das gespeicherte API-Passwort abgelehnt.",
+        "data": {
+          "password": "Passwort"
+        }
       }
     },
     "error": {
       "cannot_connect": "Der Durchlauferhitzer ist nicht erreichbar oder kennt diese Heater-ID nicht.",
-      "invalid_auth": "Das Passwort wurde abgelehnt."
+      "invalid_auth": "Das Passwort wurde abgelehnt.",
+      "cert_changed": "Das Zertifikat hat sich erneut geändert. Adresse prüfen und noch einmal versuchen."
     },
     "abort": {
       "already_configured": "Dieser Durchlauferhitzer ist bereits eingerichtet.",
-      "nothing_to_import": "Es gibt keinen Eintrag mehr, der übernommen werden kann."
+      "nothing_to_import": "Es gibt keinen Eintrag mehr, der übernommen werden kann.",
+      "reauth_successful": "Gespeichert. Der Durchlauferhitzer wird neu geladen."
     }
   },
   "entity": {

@@ -3,12 +3,20 @@
 The heater's built-in WLAN module offers the "Homeserver" API: HTTPS with a
 self-signed certificate and HTTP basic auth (user "appuser"). Values are
 integers; temperatures and flow are given in tenths.
+
+A self-signed certificate cannot be verified against an authority, so its
+SHA-256 fingerprint is pinned instead (trust on first use). The password is only
+sent over a connection that presents exactly this certificate.
 """
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
+import ssl
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -26,25 +34,66 @@ class ClageAuthError(ClageError):
     """Password rejected."""
 
 
+class ClageCertError(ClageError):
+    """The heater presents another certificate than the pinned one."""
+
+
+# no chain / host name check: the fingerprint is compared instead
+_UNVERIFIED = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+_UNVERIFIED.check_hostname = False
+_UNVERIFIED.verify_mode = ssl.CERT_NONE
+
+
+async def async_fetch_fingerprint(host: str) -> str:
+    """SHA-256 fingerprint (hex) of the certificate the heater presents. Sends no data."""
+    try:
+        address = urlsplit(f"//{host}")
+        async with asyncio.timeout(10):
+            _, writer = await asyncio.open_connection(address.hostname, address.port or 443, ssl=_UNVERIFIED)
+        try:
+            certificate = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
+        finally:
+            writer.close()
+    except (OSError, TimeoutError, ValueError) as err:
+        raise ClageError(f"Heater not reachable: {err}") from err
+    if not certificate:
+        raise ClageError("Heater presented no certificate")
+    return hashlib.sha256(certificate).hexdigest()
+
+
 class ClageApi:
     """Talks to one heater over WLAN."""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str, heater_id: str, password: str) -> None:
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        heater_id: str,
+        password: str,
+        fingerprint: str | None = None,
+    ) -> None:
         self._session = session
+        self._host = host
         self._base = f"https://{host}"
+        self.fingerprint = fingerprint  # None: learned with the first request
         self.heater_id = heater_id
         self._auth = aiohttp.BasicAuth(DEFAULT_USER, password)
 
     async def _request(self, method: str, path: str, data: dict[str, str] | None = None) -> dict[str, Any]:
+        if self.fingerprint is None:
+            self.fingerprint = await async_fetch_fingerprint(self._host)
         try:
+            pinned = aiohttp.Fingerprint(bytes.fromhex(self.fingerprint))
             async with self._session.request(
-                method, f"{self._base}{path}", auth=self._auth, data=data, ssl=False, timeout=_TIMEOUT
+                method, f"{self._base}{path}", auth=self._auth, data=data, ssl=pinned, timeout=_TIMEOUT
             ) as resp:
                 if resp.status == 401:
                     raise ClageAuthError("Password rejected by the heater")
                 if resp.status != 200:
                     raise ClageError(f"{method} {path} returned HTTP {resp.status}")
                 payload = await resp.json(content_type=None)
+        except aiohttp.ServerFingerprintMismatch as err:
+            raise ClageCertError("The certificate of the heater has changed") from err
         except (aiohttp.ClientError, TimeoutError) as err:
             raise ClageError(f"Heater not reachable: {err}") from err
         if not isinstance(payload, dict):

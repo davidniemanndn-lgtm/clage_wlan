@@ -16,7 +16,15 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .api import ClageApi
-from .const import CARD_FILENAME, CONF_DOOR_ENTITY, CONF_HEATER_ID, CONF_PRESENCE_ENTITY, DOMAIN, URL_BASE
+from .const import (
+    CARD_FILENAME,
+    CONF_DOOR_ENTITY,
+    CONF_FINGERPRINT,
+    CONF_HEATER_ID,
+    CONF_PRESENCE_ENTITY,
+    DOMAIN,
+    URL_BASE,
+)
 from .coordinator import ClageConfigEntry, ClageCoordinator
 from .outage import OutageWatch
 
@@ -46,7 +54,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> bool:
     api = ClageApi(
-        async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_HEATER_ID], entry.data[CONF_PASSWORD]
+        async_get_clientsession(hass),
+        entry.data[CONF_HOST],
+        entry.data[CONF_HEATER_ID],
+        entry.data[CONF_PASSWORD],
+        entry.data.get(CONF_FINGERPRINT),
     )
     coordinator = ClageCoordinator(hass, entry, api)
     watch = OutageWatch(hass, entry.entry_id, entry.title, dict(entry.options))
@@ -57,6 +69,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> boo
         watch.report(False, "outage", str(err))
         raise
     entry.runtime_data = coordinator
+    if api.fingerprint != entry.data.get(CONF_FINGERPRINT):
+        # set up before pinning existed: remember the certificate seen now
+        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_FINGERPRINT: api.fingerprint})
 
     @callback
     def _report() -> None:
@@ -76,14 +91,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> boo
     )
     if unsub:
         entry.async_on_unload(unsub)
+    options = dict(entry.options)
+
+    async def _async_options_updated(hass: HomeAssistant, entry: ClageConfigEntry) -> None:
+        """Other sensors chosen for the automatic mode: set the entry up again."""
+        if dict(entry.options) != options:  # data changes reload on their own
+            await hass.config_entries.async_reload(entry.entry_id)
+
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
-
-
-async def _async_options_updated(hass: HomeAssistant, entry: ClageConfigEntry) -> None:
-    """Other sensors chosen for the automatic mode: set the entry up again."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ClageConfigEntry) -> bool:

@@ -54,7 +54,7 @@ The scald protection of the device always remains the upper limit.
 The heater is polled every 10 seconds (every second while water runs or a shower is
 expected); settings and totals every 5 minutes.
 *Download diagnostics* on the device page returns the raw answers of the heater
-(the password is redacted).
+(password, address and identifiers are redacted, see *Security*).
 
 ## Outage notice
 
@@ -127,6 +127,22 @@ restart Home Assistant.
 *Settings → Devices & services → Add integration → CLAGE WLAN DSX* and enter name,
 IP address, heater ID and password. If the community integration `clage_homeserver`
 is installed, its heaters can be taken over with one click.
+
+## Security
+
+The heater only offers HTTPS with a self-signed certificate, which no authority can
+verify. The integration therefore pins it: the SHA-256 fingerprint of the certificate
+is saved during setup (entries from older versions save it at their next start, no new
+setup needed), and the password is only sent over a connection that presents exactly
+this certificate.
+
+If the certificate changes (WLAN module replaced or reset, firmware update), Home
+Assistant stops polling and asks you to **re-authenticate**. The dialog shows the saved
+and the new fingerprint; submit only if you know why it changed. The fingerprint is
+trusted on first use, so set the heater up in your own network.
+
+The diagnostics file is redacted (password, address, heater ID, serial number and
+similar values). Have a look before you share it.
 
 ## Icon
 

@@ -26,15 +26,29 @@
           "homeserver_id": "Device ID / MAC (optional)",
           "password": "Password"
         }
+      },
+      "reauth_cert": {
+        "title": "Certificate of {name} changed",
+        "description": "The heater now presents another certificate than the one saved during setup. This is expected after replacing or resetting the WLAN module or a firmware update. If none of that happened, another device may be answering at this address - cancel and check.\n\nSaved: {old}\nNew: {new}\n\nSubmit to trust the new certificate. Only then is the password sent again.",
+        "data": {}
+      },
+      "reauth_confirm": {
+        "title": "Password for {name}",
+        "description": "The heater rejected the saved API password.",
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
       "cannot_connect": "The water heater is not reachable or does not know this heater ID.",
-      "invalid_auth": "The password was rejected."
+      "invalid_auth": "The password was rejected.",
+      "cert_changed": "The certificate changed again. Check the address and try once more."
     },
     "abort": {
       "already_configured": "This water heater is already set up.",
-      "nothing_to_import": "There is no entry left to take over."
+      "nothing_to_import": "There is no entry left to take over.",
+      "reauth_successful": "Saved. The heater is being set up again."
     }
   },
   "entity": {

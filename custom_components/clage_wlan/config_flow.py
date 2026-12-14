@@ -27,9 +27,10 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api import ClageApi, ClageAuthError, ClageError
+from .api import ClageApi, ClageAuthError, ClageCertError, ClageError, async_fetch_fingerprint
 from .const import (
     CONF_DOOR_ENTITY,
+    CONF_FINGERPRINT,
     CONF_HEATER_ID,
     CONF_HOMESERVER_ID,
     CONF_OUTAGE_ISSUE,
@@ -45,6 +46,13 @@ _LOGGER = logging.getLogger(__name__)
 
 # Keys used by the integration "clage_homeserver" (klacol), for the import.
 _OLD_DOMAIN = "clage_homeserver"
+
+
+def _readable(fingerprint: str | None) -> str:
+    """Fingerprint as AB:CD:... (as openssl prints it)."""
+    if not fingerprint:
+        return "–"
+    return ":".join(fingerprint[i : i + 2] for i in range(0, len(fingerprint), 2)).upper()
 
 
 class ClageWlanConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -73,16 +81,103 @@ class ClageWlanConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
         return result
 
+    _seen: str | None = None  # certificate fingerprint offered for re-trust
+
     async def _test(self, data: dict[str, Any]) -> str | None:
-        api = ClageApi(async_get_clientsession(self.hass), data[CONF_HOST], data[CONF_HEATER_ID], data[CONF_PASSWORD])
+        """Pin the certificate the heater presents now, then log in over it."""
+        try:
+            data[CONF_FINGERPRINT] = await async_fetch_fingerprint(data[CONF_HOST])
+        except ClageError as err:
+            _LOGGER.warning("CLAGE heater %s not reachable: %s", data[CONF_HOST], err)
+            return "cannot_connect"
+        return await self._check(data)
+
+    async def _check(self, data: dict[str, Any]) -> str | None:
+        api = ClageApi(
+            async_get_clientsession(self.hass),
+            data[CONF_HOST],
+            data[CONF_HEATER_ID],
+            data[CONF_PASSWORD],
+            data[CONF_FINGERPRINT],
+        )
         try:
             await api.async_get_status()
         except ClageAuthError:
             return "invalid_auth"
+        except ClageCertError:
+            return "cert_changed"
         except ClageError as err:
             _LOGGER.warning("CLAGE heater %s not reachable: %s", data[CONF_HOST], err)
             return "cannot_connect"
         return None
+
+    def _finish_reauth(self, data: dict[str, Any]) -> ConfigFlowResult:
+        entry = self._get_reauth_entry()
+        self.hass.config_entries.async_update_entry(entry, data=data)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason="reauth_successful")
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        """The heater rejected the password or presents another certificate."""
+        stored = entry_data.get(CONF_FINGERPRINT)
+        try:
+            current = await async_fetch_fingerprint(entry_data[CONF_HOST])
+        except ClageError:
+            current = None
+        if stored and current and stored != current:
+            return await self.async_step_reauth_cert()
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_cert(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the new certificate; the user decides whether to trust it."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None and self._seen:
+            data = {**entry.data, CONF_FINGERPRINT: self._seen}  # exactly the one shown
+            error = await self._check(data)
+            if error is None:
+                return self._finish_reauth(data)
+            if error == "invalid_auth":
+                return await self.async_step_reauth_confirm()
+            errors["base"] = error
+        try:
+            self._seen = await async_fetch_fingerprint(entry.data[CONF_HOST])
+        except ClageError:
+            self._seen = None
+            errors["base"] = "cannot_connect"
+        return self.async_show_form(
+            step_id="reauth_cert",
+            data_schema=vol.Schema({}),
+            errors=errors,
+            description_placeholders={
+                "name": entry.title,
+                "old": _readable(entry.data.get(CONF_FINGERPRINT)),
+                "new": _readable(self._seen),
+            },
+        )
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask for the API password again."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
+            if self._seen:
+                data[CONF_FINGERPRINT] = self._seen
+            error = await (self._check(data) if data.get(CONF_FINGERPRINT) else self._test(data))
+            if error == "cert_changed":
+                return await self.async_step_reauth_cert()
+            if error is None:
+                return self._finish_reauth(data)
+            errors["base"] = error
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))}
+            ),
+            errors=errors,
+            description_placeholders={"name": entry.title},
+        )
 
     async def _create(self, data: dict[str, Any]) -> ConfigFlowResult:
         await self.async_set_unique_id(data[CONF_HEATER_ID])

@@ -13,7 +13,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import ClageApi, ClageAuthError, ClageError
+from .api import ClageApi, ClageAuthError, ClageCertError, ClageError
 from .auto import AutoController
 from .const import DOMAIN, ERRORS, FLOW_MAX_CODES, POWER_MAX_W, SLOW_INTERVAL, STATUS_INTERVAL
 
@@ -104,7 +104,8 @@ class ClageCoordinator(DataUpdateCoordinator[ClageData]):
                     data.last_slow = dt_util.utcnow()
                 except ClageError as err:
                     _LOGGER.debug("Setup/consumption not available: %s", err)
-        except ClageAuthError as err:
+        except (ClageAuthError, ClageCertError) as err:
+            # both are confirmed by the user in the reauthentication dialog
             raise ConfigEntryAuthFailed(str(err)) from err
         except ClageError as err:
             raise UpdateFailed(str(err)) from err

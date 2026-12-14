@@ -9,6 +9,7 @@ DOMAIN: Final = "clage_wlan"
 
 CONF_HEATER_ID: Final = "heater_id"
 CONF_HOMESERVER_ID: Final = "homeserver_id"
+CONF_FINGERPRINT: Final = "cert_fingerprint"  # SHA-256 of the heater's certificate
 
 DEFAULT_USER: Final = "appuser"
 DEFAULT_PASSWORD: Final = "smart"
